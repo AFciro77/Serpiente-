@@ -28,7 +28,7 @@ h1{margin:0;font-size:clamp(30px,7vw,48px);line-height:1.05;font-weight:800;text
 .stat.r{border-color:#a3344f}.stat.r strong{color:var(--rose)}
 #turbo{font-weight:800;color:#1b1200;background:var(--gold);border-radius:999px;padding:0 8px;visibility:hidden;font-size:12px;line-height:18px;display:inline-block;vertical-align:1px}
 #toasts{position:fixed;left:50%;top:96px;transform:translateX(-50%);width:min(94vw,440px);height:60px;display:flex;flex-direction:column;gap:4px;pointer-events:none;overflow:hidden}
-.toast{flex:none;background:#101d1bd9;border-left:4px solid var(--lime);border-radius:10px;padding:2px 12px;font-weight:700;font-size:15px;line-height:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:in .3s ease-out;transition:opacity .4s,transform .4s}
+.toast{flex:none;background:#101d1b99;text-shadow:0 1px 2px #000;border-left:4px solid var(--lime);border-radius:10px;padding:2px 12px;font-weight:700;font-size:15px;line-height:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:in .3s ease-out;transition:opacity .4s,transform .4s}
 .toast.rose{border-color:var(--rose)}.toast.gold,.toast.turbo{border-color:var(--gold)}
 .toast.out{opacity:0;transform:translateY(-8px)}
 @keyframes in{from{opacity:0;transform:scale(.9)}}
@@ -153,17 +153,18 @@ function resize(){
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
   // zonas seguras: arriba la barra de búsqueda de TikTok, abajo el texto del video y a la derecha sus botones
   // si la pantalla es baja (barras de Chrome, letra grande), se recortan esos márgenes para que el tablero no quede tapado
-  const want=8+0.23*H,padT=10+0.07*H,need=0.62*W;
+  const want=8+0.21*H,padT=10+0.065*H,need=0.62*W;
   $('bottom').style.bottom=want+'px';$('hud').style.paddingTop=padT+'px';
-  const room=()=>$('bottom').getBoundingClientRect().top-8-($('hud').getBoundingClientRect().bottom+66);
+  const room=()=>$('bottom').getBoundingClientRect().top-8-($('hud').getBoundingClientRect().bottom+4);
   let lack=need-room();
   if(lack>0){$('bottom').style.bottom=Math.max(8,want-lack)+'px';lack=need-room()}
   if(lack>0){$('hud').style.paddingTop=Math.max(10,padT-lack)+'px'}
   const hb=$('hud').getBoundingClientRect().bottom;$('toasts').style.top=hb+4+'px';
-  const top=hb+4+60+2,bot=$('bottom').getBoundingClientRect().top-8,avail=Math.max(120,bot-top);
+  const top=hb+4,bot=$('bottom').getBoundingClientRect().top-8,avail=Math.max(120,bot-top);
   // si sobra alto, la cámara se inclina más (hasta 0.68) para que el tablero también crezca en vertical
-  R=Math.max(0.56,Math.min(0.68,(avail/(W/N)-1.8)/N));const k=N*R+1.8;
-  TW=Math.min(W/N,avail/k);TH=TW*R;
+  // tablero grande: puede pasarse un poco del ancho (solo se recortan las puntas) y se inclina más si sobra alto
+  const WF=1.1;R=Math.max(0.56,Math.min(0.8,(avail/(W*WF/N)-1.8)/N));const k=N*R+1.8;
+  TW=Math.min(W*WF/N,avail/k);TH=TW*R;
   ox=W/2;oy=top+(avail-k*TW)/2+0.7*TW;
   board=document.createElement('canvas');board.width=cv.width;board.height=cv.height;
   const c=board.getContext('2d');c.scale(DPR,DPR);

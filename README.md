@@ -1,4 +1,6 @@
 # Serpiente 2.5D
 
-Juego de la serpiente automático en vista isométrica, pensado para directos.
-Se instala como app desde Chrome: abre la página y toca ⋮ → Instalar app.
+Dos apps instalables desde Chrome (⋮ → Instalar app):
+
+- **Modo directo** (`/`): la IA juega sola; tabla de regalos (rosa, capibara, GG, satélite, seguir) para tocar durante un LIVE.
+- **Juego** (`/jugar/`): juegas tú con la cruceta o deslizando el dedo. Manzanas, manzanas doradas, relojes de cámara lenta, bombas y lluvias de manzanas.

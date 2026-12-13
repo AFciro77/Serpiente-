@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Serpiente 2.5D: Juego",
+  "short_name": "Serpiente Juego",
+  "description": "Juega a la serpiente en 2.5D: come manzanas, esquiva bombas y bate tu récord.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#08191a",
+  "theme_color": "#08191a",
+  "lang": "es",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -152,6 +152,13 @@ function resize(){
   DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
   // zonas seguras: arriba la barra de búsqueda de TikTok, abajo el texto del video y a la derecha sus botones
+  // si la pantalla es baja (barras de Chrome, letra grande), se recortan esos márgenes para que el tablero no quede tapado
+  const want=8+0.23*H,padT=10+0.07*H,need=0.62*W;
+  $('bottom').style.bottom=want+'px';$('hud').style.paddingTop=padT+'px';
+  const room=()=>$('bottom').getBoundingClientRect().top-8-($('hud').getBoundingClientRect().bottom+66);
+  let lack=need-room();
+  if(lack>0){$('bottom').style.bottom=Math.max(8,want-lack)+'px';lack=need-room()}
+  if(lack>0){$('hud').style.paddingTop=Math.max(10,padT-lack)+'px'}
   const hb=$('hud').getBoundingClientRect().bottom;$('toasts').style.top=hb+4+'px';
   const top=hb+4+60+2,bot=$('bottom').getBoundingClientRect().top-8,avail=Math.max(120,bot-top);
   // si sobra alto, la cámara se inclina más (hasta 0.68) para que el tablero también crezca en vertical

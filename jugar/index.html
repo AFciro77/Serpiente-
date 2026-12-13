@@ -171,7 +171,7 @@ let mode='demo',snake,prev,grow,apples,bombs=[],clocks=[],score,alive,acc=0,frac
 let best=store.get('serpiente-juego-best',0);
 // modo Atrápame si puedes
 let walls=[],ices=[],swirls=[],pausedFrom='play',lvlMax=store.get('serpiente-atrapame-nivel',1);
-const HS={lvl:1,cfg:{time:75000,goal:24,speed:4.8,regen:1.5,smart:false},left:0,energy:5,hand:[],queue:[],sel:-1,nextApple:0,force:false};
+const HS={lvl:1,cfg:{time:75000,goal:24,speed:4.8,regen:1.5,ai:{blast:1500,swirl:false,ice:false,rot:0}},left:0,energy:5,hand:[],queue:[],sel:-1,nextApple:0,force:false};
 const isHunt=()=>document.body.classList.contains('hunting');
 const parts=[],floats=[];
 const iso=(x,y,z=0)=>[ox+(x-y)*TW/2, oy+(x+y)*TH/2-z];
@@ -206,8 +206,7 @@ function resize(){
 }
 
 /* ---------- IA ---------- */
-function occ(body,g){const b=new Uint8Array(N*N);for(const o of bombs)b[o.y*N+o.x]=1;for(const o of walls)b[o.y*N+o.x]=1;
-  if(mode==='hunt'&&HS.cfg.smart){const t=performance.now();for(const o of bombs)if(o.until-t<900)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const x=o.x+dx,y=o.y+dy;if(x>=0&&y>=0&&x<N&&y<N)b[y*N+x]=1}}for(const p of body)b[p.y*N+p.x]=1;if(g===0&&body.length>1){const t=body[body.length-1];b[t.y*N+t.x]=0}return b}
+function occ(body,g){const b=new Uint8Array(N*N);for(const o of bombs)b[o.y*N+o.x]=1;for(const o of walls)b[o.y*N+o.x]=1;for(const p of body)b[p.y*N+p.x]=1;if(g===0&&body.length>1){const t=body[body.length-1];b[t.y*N+t.x]=0}return b}
 function bfs(sx,sy,blocked,tg){
   const pr=new Int16Array(N*N).fill(-1),q=new Int16Array(N*N),s=sy*N+sx;let h=0,t=0;pr[s]=s;q[t++]=s;
   while(h<t){const c=q[h++];if(c!==s&&tg[c])return{end:c,pr};const cx=c%N,cy=(c/N)|0;
@@ -233,18 +232,38 @@ function straightPath(h,dir,D){const p=[];let x=h.x,y=h.y,[ddx,ddy]=dir,best=1e9
       if(D[b*N+a]===d-1){nx=[dx,dy];break}}
     if(!nx)return null;x+=nx[0];y+=nx[1];[ddx,ddy]=nx;p.push({x,y});d--}
   return p}
+// modo caza: casillas peligrosas que la serpiente evita si puede (explosiones, remolinos, hielo, podridas)
+function dangerMap(h){const L=HS.cfg.ai,now=performance.now(),dz=new Uint8Array(N*N);
+  const mark=(x,y)=>{if(x>=0&&y>=0&&x<N&&y<N)dz[y*N+x]=1};
+  for(const o of bombs)if(o.until-now<L.blast)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)mark(o.x+dx,o.y+dy);
+  if(L.swirl)for(const o of swirls)mark(o.x,o.y);
+  if(L.ice)for(const o of ices)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)mark(o.x+dx,o.y+dy);
+  if(L.rot)for(const a of apples)if(a.rot&&Math.abs(a.x-h.x)+Math.abs(a.y-h.y)<=L.rot)mark(a.x,a.y);
+  return dz}
 function think(){
   const h=snake[0],blocked=occ(snake,grow),tg=new Uint8Array(N*N);
   const nk=snake[1],dir=nk?[h.x-nk.x,h.y-nk.y]:[1,0];
-  for(const a of apples)tg[a.y*N+a.x]=1;
-  const p=straightPath(h,dir,distField(blocked,tg));
-  if(p&&p.length){if(tailDist(simulate(snake,p,grow))>=0||sinceEat>N*N*3)return p[0]}
-  let best=null,bs=-1;
+  const dz=mode==='hunt'?dangerMap(h):null;
+  if(dz){
+    // primero un camino seguro; si no hay, espera dando vueltas lejos del peligro
+    for(const a of apples)if(!dz[a.y*N+a.x])tg[a.y*N+a.x]=1;
+    const soft=blocked.slice();for(let i=0;i<N*N;i++)if(dz[i])soft[i]=1;
+    const p=straightPath(h,dir,distField(soft,tg));
+    if(p&&p.length&&tailDist(simulate(snake,p,grow))>=0)return p[0];
+    if(sinceEat>60){tg.fill(0);for(const a of apples)if(!a.rot)tg[a.y*N+a.x]=1;
+      const q=straightPath(h,dir,distField(blocked,tg));if(q&&q.length&&tailDist(simulate(snake,q,grow))>=0)return q[0]}
+  }else{
+    for(const a of apples)tg[a.y*N+a.x]=1;
+    const p=straightPath(h,dir,distField(blocked,tg));
+    if(p&&p.length){if(tailDist(simulate(snake,p,grow))>=0||sinceEat>N*N*3)return p[0]}
+  }
+  const pen=(x,y)=>dz&&dz[y*N+x]?-1000:0;
+  let best=null,bs=-1e9;
   for(const[dx,dy]of DIRS){const x=h.x+dx,y=h.y+dy;if(x<0||y<0||x>=N||y>=N||blocked[y*N+x])continue;
-    const d=tailDist(simulate(snake,[{x,y}],grow));if(d<0)continue;const s=d+(dx===dir[0]&&dy===dir[1]?0.5:0);if(s>bs){bs=s;best={x,y}}}
+    const d=tailDist(simulate(snake,[{x,y}],grow));if(d<0)continue;const s=d+(dx===dir[0]&&dy===dir[1]?0.5:0)+pen(x,y);if(s>bs){bs=s;best={x,y}}}
   if(best)return best;
   for(const[dx,dy]of DIRS){const x=h.x+dx,y=h.y+dy;if(x<0||y<0||x>=N||y>=N||blocked[y*N+x])continue;
-    const s=flood(x,y,blocked);if(s>bs){bs=s;best={x,y}}}
+    const s=flood(x,y,blocked)+pen(x,y);if(s>bs){bs=s;best={x,y}}}
   return best}
 
 
@@ -402,12 +421,15 @@ const ICON={
   lluvia:'<g stroke="#ff8a1a" stroke-width="2" stroke-linecap="round"><path d="M11 13v6M29 11v6M20 2v5"/></g><g fill="#2a2d33"><circle cx="11" cy="27" r="6.5"/><circle cx="29" cy="25" r="6.5"/><circle cx="20" cy="15" r="6.5"/></g>'};
 const DECK=Object.keys(CARDS);
 const cardSvg=c=>`<svg viewBox="0 0 40 40" aria-hidden="true">${ICON[c]}</svg>`;
-function lvlCfg(l){return{time:75000,goal:Math.max(12,22-2*l),speed:Math.min(8.5,4.4+0.4*l),regen:1.5,smart:l>=4}}
+// cuanto más alto el nivel, más astuta: ve antes las bombas, esquiva remolinos, descubre las podridas y evita el hielo
+function lvlCfg(l){return{time:75000,goal:Math.max(12,22-2*l),speed:Math.min(8.5,4.4+0.4*l),regen:1.5,
+  ai:{blast:[0,450,1000,1800,2600][l]||1e9,swirl:l>=3,ice:l>=5,rot:l<=2?0:Math.min(5,l-1)}}}
+function aiText(l){return l<=1?'Se aparta de las bombas solo en el último momento.':l===2?'Ahora ve las bombas un poco antes.':l<=4?'Ahora ve antes las bombas, esquiva los remolinos y descubre las podridas de cerca.':'Esquiva bombas, remolinos y hielo, y descubre las podridas desde lejos. ¡Enciérrala con muros!'}
 function startHunt(l){audioOn();HS.lvl=l;HS.cfg=lvlCfg(l);HS.left=HS.cfg.time;HS.energy=5;HS.sel=-1;HS.force=false;HS.nextApple=0;HS._s=HS._e=HS._tk=null;
   const d=DECK.slice().sort(()=>Math.random()-.5);HS.hand=d.slice(0,4);HS.queue=d.slice(4);
   reset('huntIntro');drawHand();
   $('hiT').textContent='Nivel '+l;
-  $('hiGoal').textContent=`La serpiente juega sola. Atrápala antes de que llegue a largo ${HS.cfg.goal} o se acaben los ${HS.cfg.time/1000} s.`+(HS.cfg.smart?' Ojo: ahora esquiva las bombas que están por explotar.':'');
+  $('hiGoal').textContent=`La serpiente juega sola. Atrápala antes de que llegue a largo ${HS.cfg.goal} o se acaben los ${HS.cfg.time/1000} s.`+' '+aiText(l);
   show('huntIntro')}
 $('clist').innerHTML=DECK.map(c=>`<div><i class="cost">${CARDS[c].c}</i>${cardSvg(c)}<b>${CARDS[c].n}</b><span>${CARDS[c].d}</span></div>`).join('');
 function drawHand(){

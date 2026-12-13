@@ -19,7 +19,7 @@
 html,body{height:100%}
 body{margin:0;background:radial-gradient(120% 75% at 50% 58%,#15402f 0%,#08191a 62%,#050d10 100%);color:var(--ink);font:16px/1.35 "Baloo 2",system-ui,sans-serif;overflow:hidden;user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-#hud{position:fixed;top:0;left:0;right:0;padding:10px 8px 0;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;text-align:center}
+#hud{position:fixed;top:0;left:0;right:0;padding:calc(10px + 7vh) 8px 0;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;text-align:center}
 h1{margin:0;font-size:clamp(30px,7vw,48px);line-height:1.05;font-weight:800;text-shadow:0 3px 0 #0a2a1d}
 .stats{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .stat{background:#0c2a20d9;border:2px solid #2d6a4c;border-radius:16px;padding:2px 14px 4px;min-width:76px}
@@ -32,7 +32,7 @@ h1{margin:0;font-size:clamp(30px,7vw,48px);line-height:1.05;font-weight:800;text
 .toast.rose{border-color:var(--rose)}.toast.gold,.toast.turbo{border-color:var(--gold)}
 .toast.out{opacity:0;transform:translateY(-8px)}
 @keyframes in{from{opacity:0;transform:scale(.9)}}
-#bottom{position:fixed;left:0;right:0;bottom:8px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#bottom{position:fixed;left:0;right:12vw;bottom:calc(8px + 23vh);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 #legend{display:flex;flex-wrap:wrap;gap:6px 8px;justify-content:center;padding:0 12px;font-size:15px;font-weight:700;pointer-events:none}
 #legend span{background:#0c2a20cc;border-radius:999px;padding:2px 12px}
 #legend i{font-style:normal;color:var(--rose)}
@@ -75,7 +75,7 @@ h1{margin:0;font-size:clamp(30px,7vw,48px);line-height:1.05;font-weight:800;text
 .gift.f i{width:36px;height:36px;margin:0 3px;border-radius:50%;background:#fe2c55;color:#fff;font-style:normal;font-size:26px;font-weight:800;display:grid;place-items:center;flex:none;line-height:1}
 .tip{background:#0c2a20cc;border-radius:999px;padding:2px 12px;font-weight:700;font-size:14px}.tip::first-letter{color:var(--rose)}
 #snd,#fs{pointer-events:auto;font:700 14px "Baloo 2",system-ui,sans-serif;min-height:44px;border-radius:10px;border:0;background:#1f4d3a;color:var(--ink);cursor:pointer;padding:0 12px}
-#padrow{display:grid;grid-template-columns:minmax(0,1fr) 128px minmax(0,1fr);gap:4px;align-items:end;width:min(100vw,520px);padding:0 8px}
+#padrow{display:grid;grid-template-columns:minmax(0,1fr) 128px minmax(0,1fr);gap:4px;align-items:end;width:min(100%,520px);padding:0 8px}
 #rank,#side{background:#0c2a20d9;border:2px solid #2d6a4c;border-radius:14px;padding:5px 9px;font-size:14px;font-weight:700}
 #rank{border-color:#a3344f}
 #rank p,#side p{margin:0 0 2px;font-size:13px;color:#a9d8b8}
@@ -151,8 +151,9 @@ function poly(c,pts,fill){c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=
 function resize(){
   DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
-  const hb=$('hud').offsetHeight;$('toasts').style.top=hb+4+'px';
-  const top=hb+4+60+2,bot=H-$('bottom').offsetHeight-8,avail=Math.max(120,bot-top);
+  // zonas seguras: arriba la barra de búsqueda de TikTok, abajo el texto del video y a la derecha sus botones
+  const hb=$('hud').getBoundingClientRect().bottom;$('toasts').style.top=hb+4+'px';
+  const top=hb+4+60+2,bot=$('bottom').getBoundingClientRect().top-8,avail=Math.max(120,bot-top);
   // si sobra alto, la cámara se inclina más (hasta 0.68) para que el tablero también crezca en vertical
   R=Math.max(0.56,Math.min(0.68,(avail/(W/N)-1.8)/N));const k=N*R+1.8;
   TW=Math.min(W/N,avail/k);TH=TW*R;

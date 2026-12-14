@@ -463,10 +463,14 @@ function joyKnob(dx,dy,d){const l=Math.hypot(dx,dy),R=48,k=l>R?R/l:1;$('joyK').s
   if(d)for(const b of document.querySelectorAll('#joy i'))b.classList.toggle('on',b.dataset.d===d.join(','))}
 document.addEventListener('pointerdown',e=>{if(ctl!=='joystick'||mode!=='play'||!alive||guideOn||wheelOpen)return;
   if(e.target.closest('button,#wheelBtn,#guide,.ov,#wheel,#ctrlEd'))return;Object.assign(JOY,{on:true,x:e.clientX,y:e.clientY,id:e.pointerId,d:null});joyShow(e.clientX,e.clientY)});
-addEventListener('pointermove',e=>{if(!JOY.on||e.pointerId!==JOY.id)return;const dx=e.clientX-JOY.x,dy=e.clientY-JOY.y;joyKnob(dx,dy);
-  if(Math.hypot(dx,dy)<18)return;const [gx,gy]=s2g(dx,dy),ax=Math.abs(gx),ay=Math.abs(gy);
-  if(JOY.d&&Math.min(ax,ay)/Math.max(ax,ay)>0.7)return;// zona dudosa: mantiene la dirección (evita giros sin querer)
-  const d=ax>ay?[Math.sign(gx),0]:[0,Math.sign(gy)];if(JOY.d&&d[0]===JOY.d[0]&&d[1]===JOY.d[1])return;JOY.d=d;joyKnob(dx,dy,d);
+addEventListener('pointermove',e=>{if(!JOY.on||e.pointerId!==JOY.id)return;let dx=e.clientX-JOY.x,dy=e.clientY-JOY.y,l=Math.hypot(dx,dy);
+  // la base sigue al pulgar: cambiar de dirección siempre es un movimiento corto
+  if(l>56){const k=1-56/l;JOY.x+=dx*k;JOY.y+=dy*k;dx=e.clientX-JOY.x;dy=e.clientY-JOY.y;l=56;const j=$('joy');j.style.left=JOY.x+'px';j.style.top=JOY.y+'px'}
+  if(l<12){joyKnob(dx,dy);return}
+  const [gx,gy]=s2g(dx,dy),d=Math.abs(gx)>=Math.abs(gy)?[Math.sign(gx),0]:[0,Math.sign(gy)];// solo 4 direcciones
+  const o=iso(0,0),q=iso(d[0],d[1]),vx=q[0]-o[0],vy=q[1]-o[1],vl=Math.hypot(vx,vy),m=Math.min(48,l);
+  joyKnob(vx/vl*m,vy/vl*m,d);// la bolita se queda en la línea de la dirección elegida
+  if(JOY.d&&d[0]===JOY.d[0]&&d[1]===JOY.d[1])return;JOY.d=d;
   const last=turnQ[turnQ.length-1]||dirNow;if(d[0]!==last[0]||d[1]!==last[1])steer(d[0],d[1])});
 ['pointerup','pointercancel'].forEach(t=>addEventListener(t,e=>{if(!JOY.on||e.pointerId!==JOY.id)return;JOY.on=false;$('joy').classList.remove('on')}));
 // toques: funciona en cualquier parte de la pantalla, no solo sobre el tablero

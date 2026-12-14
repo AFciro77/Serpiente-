@@ -346,7 +346,8 @@ function hud(){
   else{$('lblL').textContent='Puntos';$('lblR').textContent='Récord';$('lenP').style.display='none';$('score').textContent=score;$('score').style.color='';$('best').textContent=best}
   $('best2').textContent=best;$('best3').textContent=best;$('huntLv').textContent=`Nivel ${lvlMax} · tú pones las trampas`}
 let lumps=[];
-function reset(m){lumps=[];
+let route=[],rDraw=false;
+function reset(m){lumps=[];route=[];rDraw=false;
   mode=m;const hm=m.startsWith('hunt');
   if(isHunt()!==hm){document.body.classList.toggle('hunting',hm);resize()}
   snake=hm?[{x:6,y:7},{x:5,y:7},{x:4,y:7},{x:3,y:7},{x:2,y:7}]:[{x:4,y:7},{x:3,y:7},{x:2,y:7}];
@@ -387,7 +388,11 @@ function explode(o,now){sfx.boom();if(Math.max(Math.abs(o.x-snake[0].x),Math.abs
 function step(now){
   const h=snake[0],cd=snake[1]?[h.x-snake[1].x,h.y-snake[1].y]:dirNow;let nx;
   if(playing()){let d=cd;while(turnQ.length){const q=turnQ.shift();if((q[0]!==-cd[0]||q[1]!==-cd[1])&&(q[0]!==cd[0]||q[1]!==cd[1])){d=q;break}}
-    nx={x:h.x+d[0],y:h.y+d[1]}}
+    while(route.length&&route[0].x===h.x&&route[0].y===h.y)route.shift();
+    if(route.length&&mode==='play'){const t=route[0],ddx=t.x-h.x,ddy=t.y-h.y,c=[];// sigue la línea guía dibujada con el dedo
+      const ax=[Math.sign(ddx),0],ay=[0,Math.sign(ddy)];if(Math.abs(ddx)>=Math.abs(ddy)){if(ddx)c.push(ax);if(ddy)c.push(ay)}else{if(ddy)c.push(ay);if(ddx)c.push(ax)}
+      const ok=c.find(q=>q[0]!==-cd[0]||q[1]!==-cd[1]);if(ok)d=ok;else{d=[cd[1],cd[0]]}}
+    nx={x:h.x+d[0],y:h.y+d[1]};if(route.length&&route[0].x===nx.x&&route[0].y===nx.y)route.shift()}
   else if(mode==='hunt'&&HS.force){HS.force=false;nx={x:h.x-cd[1],y:h.y+cd[0]}}
   else nx=think();
   prev=snake.map(p=>({...p}));
@@ -423,7 +428,7 @@ function steer(x,y){if(!playing()||!alive||wheelOpen)return;if(turnQ.length<2)tu
 // deslizar: se convierte el gesto de pantalla a dirección del tablero isométrico
 let sw=null;
 let ctl=store.get('serpiente-juego-ctl','cruceta');const CTLS={cruceta:'Cruceta',arrastrar:'Arrastrar',toques:'Toques'};if(!CTLS[ctl])ctl='cruceta';
-const CTLHINT={cruceta:'También puedes deslizar el dedo sobre el tablero',arrastrar:'Mantén el dedo en la pantalla y muévelo hacia donde quieras ir',toques:'Toca la pantalla hacia donde quieres que gire'};
+const CTLHINT={cruceta:'También puedes deslizar el dedo sobre el tablero',arrastrar:'Dibuja con el dedo el camino y la serpiente lo sigue',toques:'Toca en cualquier parte, al lado de la cabeza, hacia donde quieres que gire'};
 function setCtl(v){ctl=v;store.set('serpiente-juego-ctl',v);document.body.classList.remove('ctl-cruceta','ctl-arrastrar','ctl-toques');document.body.classList.add('ctl-'+v);
   for(const id of['ctlB','ctlB2']){const b=$(id);if(b)b.innerHTML='Control: <b>'+CTLS[v]+'</b>'}const h=$('hint');if(h)h.textContent=CTLHINT[v]}
 function toDir(gx,gy){const ax=Math.abs(gx),ay=Math.abs(gy);if(Math.min(ax,ay)/Math.max(ax,ay)>0.8){const last=turnQ[turnQ.length-1]||dirNow;return last[0]!==0?[0,Math.sign(gy)]:[Math.sign(gx),0]}
@@ -433,11 +438,20 @@ function tapTurn(cx,cy){// toques: gira hacia donde tocas, visto desde la cabeza
   const dx=cx-sx,dy=cy-sy,gx=dx/TW+dy/TH,gy=dy/TH-dx/TW,last=turnQ[turnQ.length-1]||dirNow;
   const d=last[0]!==0?[0,Math.sign(gy)||1]:[Math.sign(gx)||1,0];steer(d[0],d[1]);
   const t=$('tapdot');t.style.left=cx+'px';t.style.top=cy+'px';t.classList.remove('on');void t.offsetWidth;t.classList.add('on')}
-cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY};if(mode==='hunt'&&alive){tapBoard(e.clientX,e.clientY);return}if(ctl==='toques'&&mode==='play'){sw=null;tapTurn(e.clientX,e.clientY)}});
-cv.addEventListener('pointermove',e=>{if(!sw||ctl==='toques')return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)<(ctl==='arrastrar'?16:26))return;
+function scrCell(cx,cy){const u=(cx-ox)/(TW/2),v=(cy-oy)/(TH/2),x=Math.floor((u+v)/2),y=Math.floor((v-u)/2);return(x<0||y<0||x>=N||y>=N)?null:{x,y}}
+function routeAdd(c){const L=route[route.length-1];if(L&&L.x===c.x&&L.y===c.y)return;
+  if(L){let x=L.x,y=L.y;while(x!==c.x||y!==c.y){if(Math.abs(c.x-x)>=Math.abs(c.y-y))x+=Math.sign(c.x-x);else y+=Math.sign(c.y-y);route.push({x,y})}}else route.push(c);
+  if(route.length>60)route.splice(0,route.length-60)}
+// toques: funciona en cualquier parte de la pantalla, no solo sobre el tablero
+document.addEventListener('pointerdown',e=>{if(ctl!=='toques'||mode!=='play'||!alive||guideOn||wheelOpen)return;
+  if(e.target.closest('button,#wheelBtn,#guide,.ov,#wheel,#ctrlEd'))return;tapTurn(e.clientX,e.clientY)});
+cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY};if(mode==='hunt'&&alive){tapBoard(e.clientX,e.clientY);return}if(ctl==='toques'){sw=null;return}
+  if(ctl==='arrastrar'&&mode==='play'&&alive){const c=scrCell(e.clientX,e.clientY);if(c){route=[];rDraw=true;routeAdd(c);sw=null;sfx.turn()}}});
+cv.addEventListener('pointermove',e=>{if(rDraw){const c=scrCell(e.clientX,e.clientY);if(c)routeAdd(c);return}
+  if(!sw||ctl==='toques')return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)<(ctl==='arrastrar'?16:26))return;
   const d=toDir(dx/TW+dy/TH,dy/TH-dx/TW);const last=turnQ[turnQ.length-1]||dirNow;
   if(ctl!=='arrastrar'||d[0]!==last[0]||d[1]!==last[1])steer(d[0],d[1]);sw={x:e.clientX,y:e.clientY}});
-['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,()=>{sw=null}));
+['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,()=>{sw=null;rDraw=false}));
 const keyDir={arrowup:[0,-1],w:[0,-1],arrowright:[1,0],d:[1,0],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0]};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(keyDir[k]){e.preventDefault();steer(...keyDir[k])}
   else if(mode==='hunt'&&'1234'.includes(k)&&k)selectCard(+k-1)
@@ -448,8 +462,8 @@ function start(){audioOn();reset('play');acc=-5;show(null);toast('¡Prepárate!'
 /* ---------- guía animada con una mano ---------- */
 let guideOn=false,guideAsk=false,gRAF=0;
 const GTXT={cruceta:['Cruceta','Toca las flechas para girar. Cada flecha apunta hacia donde va la serpiente en el tablero.'],
-  arrastrar:['Arrastrar','Mantén el dedo en la pantalla y muévelo en diagonal hacia donde quieres ir.'],
-  toques:['Toques','Toca la pantalla al lado de la cabeza: la serpiente gira hacia ese lado.']};
+  arrastrar:['Arrastrar','Dibuja con el dedo una línea guía sobre el tablero: la serpiente sigue el camino que trazaste.'],
+  toques:['Toques','Toca en cualquier parte de la pantalla, a un lado de la cabeza: la serpiente gira hacia ese lado.']};
 function showGuide(){guideOn=true;const G=$('guide');G.classList.add('on');$('gT').textContent='Cómo se juega: '+GTXT[ctl][0];$('gP').textContent=GTXT[ctl][1];
   const hand=$('ghand'),tr=$('gtrail');tr.innerHTML='';const t0=performance.now();
   const ctr=el=>{const r=el.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
@@ -458,7 +472,7 @@ function showGuide(){guideOn=true;const G=$('guide');G.classList.add('on');$('gT
   let keys;// [tiempo, punto, apretado, accion]
   if(ctl==='cruceta'){const A=ctr(btn['1,0']),B=ctr(btn['0,1']),O=[A[0]+60,A[1]+140];
     keys=[[0,O,0],[700,A,0],[800,A,1,()=>press(1,0)],[1050,A,0],[1700,B,0],[1800,B,1,()=>press(0,1)],[2050,B,0],[2900,O,0]]}
-  else if(ctl==='arrastrar'){const c=[ox,oy+N*TH*0.5],P1=[c[0]+70,c[1]+40],P2=[P1[0]+70,P1[1]-40],O=[c[0]+40,c[1]+150];
+  else if(ctl==='arrastrar'){const H0=hd(),c=[H0[0]+TW*0.6,H0[1]+TH*0.6],P1=[c[0]+TW*2,c[1]+TH*2],P2=[P1[0]+TW*2,P1[1]-TH*2],O=[c[0]+40,c[1]+150];
     keys=[[0,O,0],[600,c,0],[700,c,1,'trail'],[1400,P1,1],[1700,P1,1],[2400,P2,1],[2600,P2,0],[3200,O,0]]}
   else{const H=hd(),L=[H[0]-80,H[1]+50],R=[H[0]+80,H[1]+50],O=[H[0],H[1]+180];
     keys=[[0,O,0],[700,L,0],[800,L,1,'tapL'],[1050,L,0],[1700,R,0],[1800,R,1,'tapR'],[2050,R,0],[2900,O,0]]}
@@ -832,6 +846,10 @@ function render(now){
   const shadow=(x,y,s)=>{const a=s/2+0.06,o=0.12,P=[iso(x-a+o,y-a+o),iso(x+a+o,y-a+o),iso(x+a+o,y+a+o),iso(x-a+o,y+a+o)];ctx.moveTo(...P[0]);for(const q of P.slice(1))ctx.lineTo(...q);ctx.closePath()};
   shadow(head.x,head.y,0.9);for(const m of samples)shadow(m.p.x,m.p.y,m.s);
   ctx.fill();
+  if(route.length&&mode==='play'){const pts=[head,...route.map(c=>({x:c.x+.5,y:c.y+.5}))].map(q=>iso(q.x,q.y,1));
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='rgba(198,244,50,.25)';ctx.lineWidth=TW*0.34;ctx.beginPath();pts.forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.stroke();
+    ctx.strokeStyle='#c6f432';ctx.lineWidth=Math.max(3,TW*0.09);ctx.setLineDash([TW*0.18,TW*0.16]);ctx.lineDashOffset=-now/30;ctx.beginPath();pts.forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.stroke();
+    ctx.setLineDash([]);const e=pts[pts.length-1];ctx.fillStyle='#c6f432';ctx.beginPath();ctx.ellipse(e[0],e[1],TW*0.16,TH*0.16,0,0,7);ctx.fill();ctx.restore()}
   for(const a of [...apples,...clocks]){const [sx,sy]=iso(a.x+.5,a.y+.5);const b=(1+Math.sin(now/280+a.x*1.7))/2;
     ctx.fillStyle=`rgba(10,40,15,${.32-.12*b})`;ctx.beginPath();ctx.ellipse(sx,sy,TW*(0.32-0.05*b),TH*(0.32-0.05*b),0,0,7);ctx.fill()}
   for(const o of bombs){const a=0.22+0.18*Math.sin(now/110),x0=Math.max(0,o.x-1),y0=Math.max(0,o.y-1),x1=Math.min(N,o.x+2),y1=Math.min(N,o.y+2);poly(ctx,[iso(x0,y0),iso(x1,y0),iso(x1,y1),iso(x0,y1)],`rgba(255,90,40,${a*0.45})`);poly(ctx,[iso(o.x,o.y),iso(o.x+1,o.y),iso(o.x+1,o.y+1),iso(o.x,o.y+1)],`rgba(255,60,40,${a})`);

@@ -77,7 +77,9 @@ body.ctrledit #ctrlEd{display:block}#ctrlEd p{margin:0 0 8px;font-size:14px;colo
 .btn.huntb{background:#8a4dff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:6px}
 .btn.huntb small{font-size:13px;font-weight:700;color:#e9dbff}
 #hand{width:min(96vw,430px);display:none;flex-direction:column;gap:6px;pointer-events:auto}
-#skinB,#ctlB{font-size:16px;line-height:1.15}
+#skinB,#ctlB,#viewB{font-size:16px;line-height:1.15}
+body.vfront #pad{transform:scale(var(--ps,1.15))}body.vfront #pad .c svg{transform:none}
+body.vfront #joy i.u{transform:translateY(-44px)}body.vfront #joy i.r{transform:rotate(90deg) translateY(-44px)}body.vfront #joy i.d{transform:rotate(180deg) translateY(-44px)}body.vfront #joy i.l{transform:rotate(-90deg) translateY(-44px)}
 #guide{position:fixed;inset:0;z-index:9;display:none;background:#020a0766}#guide.on{display:block}
 #gtrail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #ghand{position:absolute;left:0;top:0;width:58px;height:72px;pointer-events:none;transform-origin:30px 3px;filter:drop-shadow(0 4px 6px #0008);will-change:transform}
@@ -160,7 +162,8 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
   <button class="btn huntb" id="huntB" type="button"><span>Atrápame si puedes</span><small id="huntLv">Nivel 1 · tú pones las trampas</small></button>
   <div class="row"><button class="btn" id="watch" type="button">Ver a la IA</button><button class="btn" id="snd" type="button">Sonido</button></div>
   <button class="btn" id="maskB" type="button">Máscara de soldar</button>
-  <div class="row"><button class="btn" id="skinB" type="button">Apariencia</button><button class="btn" id="ctlB" type="button">Control</button></div>
+  <div class="row"><button class="btn" id="viewB" type="button">Vista</button><button class="btn" id="skinB" type="button">Apariencia</button></div>
+  <button class="btn" id="ctlB" type="button">Control</button>
   <button class="btn" id="ctrlB" type="button">Ajustar controles</button>
   <p class="small">Récord: <b id="best2">0</b></p>
 </div></div>
@@ -214,7 +217,11 @@ let walls=[],ices=[],swirls=[],pausedFrom='play',lvlMax=store.get('serpiente-atr
 const HS={lvl:1,cfg:{time:75000,goal:24,speed:4.8,regen:1.5,ai:{blast:1500,swirl:false,ice:false,rot:0}},left:0,energy:5,hand:[],queue:[],sel:-1,nextApple:0,force:false};
 const isHunt=()=>document.body.classList.contains('hunting');
 const parts=[],floats=[];
-const iso=(x,y,z=0)=>[ox+(x-y)*TW/2, oy+(x+y)*TH/2-z];
+let VIEW=store.get('serpiente-juego-vista','iso');if(VIEW!=='frente')VIEW='iso';
+const iso=(x,y,z=0)=>VIEW==='frente'?[ox+x*TW,oy+y*TH-z]:[ox+(x-y)*TW/2, oy+(x+y)*TH/2-z];
+const DK=(x,y)=>VIEW==='frente'?y*2+x*0.001:x+y;// orden de dibujo (lo de atrás primero)
+const s2g=(dx,dy)=>VIEW==='frente'?[dx/TW,dy/TH]:[dx/TW+dy/TH,dy/TH-dx/TW];// gesto en pantalla -> dirección en el tablero
+const scr2cell=(cx,cy)=>{if(VIEW==='frente')return{x:Math.floor((cx-ox)/TW),y:Math.floor((cy-oy)/TH)};const u=(cx-ox)/(TW/2),v=(cy-oy)/(TH/2);return{x:Math.floor((u+v)/2),y:Math.floor((v-u)/2)}};
 function poly(c,pts,fill){c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();c.fillStyle=fill;c.fill()}
 
 function resize(){
@@ -223,9 +230,10 @@ function resize(){
   const hb=$('hud').offsetHeight;$('toasts').style.top=hb+6+'px';
   const top=hb+6+56,bot=H-$('bottom').offsetHeight-8,avail=Math.max(120,bot-top);
   // si sobra alto, la cámara se inclina más (hasta 0.68) para que el tablero también crezca en vertical
-  R=Math.max(0.56,Math.min(0.68,(avail/(W/N)-1.8)/N));const k=N*R+1.8;
+  if(VIEW==='frente'){R=0.8;const k=N*R+1.6;TW=Math.min((W-12)/N,avail/k);TH=TW*R;ox=(W-N*TW)/2;oy=top+(avail-k*TW)/2+0.6*TW}
+  else{R=Math.max(0.56,Math.min(0.68,(avail/(W/N)-1.8)/N));const k=N*R+1.8;
   TW=Math.min(W/N,avail/k);TH=TW*R;
-  ox=W/2;oy=top+(avail-k*TW)/2+0.7*TW;
+  ox=W/2;oy=top+(avail-k*TW)/2+0.7*TW}
   board=document.createElement('canvas');board.width=cv.width;board.height=cv.height;
   const c=board.getContext('2d');c.scale(DPR,DPR);
   const D=TW*1.1, mid=iso(N/2,N/2);
@@ -441,10 +449,10 @@ function toDir(gx,gy){const ax=Math.abs(gx),ay=Math.abs(gy);if(Math.min(ax,ay)/M
   return ax>ay?[Math.sign(gx),0]:[0,Math.sign(gy)]}
 function tapTurn(cx,cy){// toques: gira hacia donde tocas, visto desde la cabeza
   const h=snake[0],[sx,sy]=iso(h.x+.5,h.y+.5,0);
-  const dx=cx-sx,dy=cy-sy,gx=dx/TW+dy/TH,gy=dy/TH-dx/TW,last=turnQ[turnQ.length-1]||dirNow;
+  const dx=cx-sx,dy=cy-sy,[gx,gy]=s2g(dx,dy),last=turnQ[turnQ.length-1]||dirNow;
   const d=last[0]!==0?[0,Math.sign(gy)||1]:[Math.sign(gx)||1,0];steer(d[0],d[1]);
   const t=$('tapdot');t.style.left=cx+'px';t.style.top=cy+'px';t.classList.remove('on');void t.offsetWidth;t.classList.add('on')}
-function scrCell(cx,cy){const u=(cx-ox)/(TW/2),v=(cy-oy)/(TH/2),x=Math.floor((u+v)/2),y=Math.floor((v-u)/2);return(x<0||y<0||x>=N||y>=N)?null:{x,y}}
+function scrCell(cx,cy){const {x,y}=scr2cell(cx,cy);return(x<0||y<0||x>=N||y>=N)?null:{x,y}}
 function routeAdd(c){const L=route[route.length-1]||snake[0];if(L&&L.x===c.x&&L.y===c.y)return;
   if(L){let x=L.x,y=L.y;while(x!==c.x||y!==c.y){if(Math.abs(c.x-x)>=Math.abs(c.y-y))x+=Math.sign(c.x-x);else y+=Math.sign(c.y-y);route.push({x,y})}}else route.push(c);
   if(route.length>60)route.splice(0,route.length-60)}
@@ -456,7 +464,7 @@ function joyKnob(dx,dy,d){const l=Math.hypot(dx,dy),R=48,k=l>R?R/l:1;$('joyK').s
 document.addEventListener('pointerdown',e=>{if(ctl!=='joystick'||mode!=='play'||!alive||guideOn||wheelOpen)return;
   if(e.target.closest('button,#wheelBtn,#guide,.ov,#wheel,#ctrlEd'))return;Object.assign(JOY,{on:true,x:e.clientX,y:e.clientY,id:e.pointerId,d:null});joyShow(e.clientX,e.clientY)});
 addEventListener('pointermove',e=>{if(!JOY.on||e.pointerId!==JOY.id)return;const dx=e.clientX-JOY.x,dy=e.clientY-JOY.y;joyKnob(dx,dy);
-  if(Math.hypot(dx,dy)<18)return;const gx=dx/TW+dy/TH,gy=dy/TH-dx/TW,ax=Math.abs(gx),ay=Math.abs(gy);
+  if(Math.hypot(dx,dy)<18)return;const [gx,gy]=s2g(dx,dy),ax=Math.abs(gx),ay=Math.abs(gy);
   if(JOY.d&&Math.min(ax,ay)/Math.max(ax,ay)>0.7)return;// zona dudosa: mantiene la dirección (evita giros sin querer)
   const d=ax>ay?[Math.sign(gx),0]:[0,Math.sign(gy)];if(JOY.d&&d[0]===JOY.d[0]&&d[1]===JOY.d[1])return;JOY.d=d;joyKnob(dx,dy,d);
   const last=turnQ[turnQ.length-1]||dirNow;if(d[0]!==last[0]||d[1]!==last[1])steer(d[0],d[1])});
@@ -468,7 +476,7 @@ cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY};if(mode==='hu
   if(ctl==='dibujar'&&mode==='play'&&alive){const c=scrCell(e.clientX,e.clientY);if(c){route=[];rDraw=true;routeAdd(c);sw=null;sfx.turn()}}});
 cv.addEventListener('pointermove',e=>{if(rDraw){const c=scrCell(e.clientX,e.clientY);if(c)routeAdd(c);return}
   if(!sw||ctl==='toques'||ctl==='joystick')return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)<(ctl==='dibujar'?16:26))return;
-  const d=toDir(dx/TW+dy/TH,dy/TH-dx/TW);const last=turnQ[turnQ.length-1]||dirNow;
+  const d=toDir(...s2g(dx,dy));const last=turnQ[turnQ.length-1]||dirNow;
   if(ctl!=='dibujar'||d[0]!==last[0]||d[1]!==last[1])steer(d[0],d[1]);sw={x:e.clientX,y:e.clientY}});
 ['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,()=>{sw=null;rDraw=false}));
 const keyDir={arrowup:[0,-1],w:[0,-1],arrowright:[1,0],d:[1,0],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0]};
@@ -508,7 +516,7 @@ function showGuide(){guideOn=true;const G=$('guide');G.classList.add('on');$('gT
     const id=loop+':'+i;if(!done.has(id)&&a[3]){done.add(id);{if(typeof a[3]==='function')a[3]();else if(a[3]==='trail'){trail=[];tr.innerHTML=''}else if(a[3]==='joy'){gJ=a[1];joyShow(...a[1])}else if(a[3]==='joyoff'){gJ=null;$('joy').classList.remove('on')}
       else{const H=hd();tr.innerHTML='';arrowTo(H,a[1],'#c6f432')}}ripple(a[1])}
     if(el<50){tr.innerHTML='';trail=[]}
-    if(ctl==='joystick'&&gJ){const dx=p[0]-gJ[0],dy=p[1]-gJ[1];joyKnob(dx,dy,Math.hypot(dx,dy)>18?(Math.abs(dx/TW+dy/TH)>Math.abs(dy/TH-dx/TW)?[Math.sign(dx/TW+dy/TH),0]:[0,Math.sign(dy/TH-dx/TW)]):null)}
+    if(ctl==='joystick'&&gJ){const dx=p[0]-gJ[0],dy=p[1]-gJ[1];const G=s2g(dx,dy);joyKnob(dx,dy,Math.hypot(dx,dy)>18?(Math.abs(G[0])>Math.abs(G[1])?[Math.sign(G[0]),0]:[0,Math.sign(G[1])]):null)}
     if(ctl==='dibujar'&&a[2]&&b[2]){trail.push(p);tr.innerHTML=`<polyline points="${trail.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#c6f432" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`}
     $('ghand').style.transform=`translate(${p[0]-30}px,${p[1]-3}px) scale(${1-0.12*down})`;gRAF=requestAnimationFrame(tick)};
   gRAF=requestAnimationFrame(tick)}
@@ -584,7 +592,7 @@ function place(c,x,y,now){
     out.forEach((p,i)=>bombs.push({...p,t0:now+i*90,until:now+3000+i*220,fuse:3000+i*220}));sfx.drop();setTimeout(()=>sfx.drop(),140);return true}
   return false}
 function tapBoard(cx,cy){
-  const u=(cx-ox)/(TW/2),v=(cy-oy)/(TH/2),x=Math.floor((u+v)/2),y=Math.floor((v-u)/2);
+  const {x,y}=scr2cell(cx,cy);
   if(x<0||y<0||x>=N||y>=N)return;
   if(HS.sel<0){toast('Primero elige una carta abajo');return}
   const c=HS.hand[HS.sel];if(HS.energy<CARDS[c].c){toast('Te falta energía','bomb');return}
@@ -663,6 +671,8 @@ $('padw').addEventListener('pointerdown',e=>{if(!document.body.classList.contain
 addEventListener('pointermove',e=>{if(!ctrlDrag)return;CTRL.x=(e.clientX-ctrlDrag.dx)/innerWidth;CTRL.y=(e.clientY-ctrlDrag.dy)/innerHeight;applyCtrl()});
 addEventListener('pointerup',()=>{ctrlDrag=null});addEventListener('resize',applyCtrl);applyCtrl();
 $('maskB').addEventListener('click',()=>setGear(GORDER[(GORDER.indexOf(gear)+1)%GORDER.length]));setGear(gear);
+function setView(v){VIEW=v;store.set('serpiente-juego-vista',v);document.body.classList.toggle('vfront',v==='frente');$('viewB').innerHTML='Vista: <b>'+(v==='frente'?'De frente':'2.5D')+'</b>';resize()}
+$('viewB').addEventListener('click',()=>setView(VIEW==='iso'?'frente':'iso'));setView(VIEW);
 $('skinB').addEventListener('click',()=>setSkin(skin==='bloques'?'clasica':'bloques'));setSkin(skin);
 setCtl(ctl);const nextCtl=()=>{guideAsk=true;setCtl0()};const CORD=['cruceta','joystick','toques','dibujar'];const setCtl0=()=>setCtl(CORD[(CORD.indexOf(ctl)+1)%CORD.length]);$('ctlB').addEventListener('click',nextCtl);$('ctlB2').addEventListener('click',nextCtl);
 // ---- rueda de equipo (se abre tocando el centro de la cruceta) ----
@@ -881,14 +891,14 @@ function render(now){
   const dead=!alive,items=[];
   const hd=snake[0],nk=snake[1]||{x:hd.x-1,y:hd.y},dir=[Math.sign(hd.x-nk.x)||0,Math.sign(hd.y-nk.y)||0];
   if(!dir[0]&&!dir[1])dir[0]=1;
-  for(const a of apples)items.push({k:a.x+a.y+1,f:()=>drawApple(a,now)});
-  for(const o of bombs)items.push({k:o.x+o.y+1,f:()=>drawBomb(o,now)});
-  for(const o of clocks)items.push({k:o.x+o.y+1,f:()=>drawClock(o,now)});
-  for(const o of walls)items.push({k:o.x+o.y+1,f:()=>drawWall(o,now)});
-  for(const m of samples){const {x,y}=m.p;items.push({k:x+y,f:()=>m.cl?cube(x,y,m.s,BH*m.h,...segStyle(m.k*(n-1),n,dead,now),false):rcube(x,y,m.s,BH*m.h,...segStyle(m.k*(n-1),n,dead,now),0.36)})}
-  if(alive&&n>2&&skin!=='clasica'){const tl=at(s0+L);items.push({k:tl.x+tl.y-0.5,f:()=>{for(let i=0;i<4;i++){const ph=(now/700+i*0.27)%1,[sx,sy]=iso(tl.x+Math.sin(i*2.1)*0.25,tl.y+Math.cos(i*1.7)*0.25,BH*0.6+ph*TW*0.5),r=TW*0.05*(1-ph);
+  for(const a of apples)items.push({k:DK(a.x+.5,a.y+.5),f:()=>drawApple(a,now)});
+  for(const o of bombs)items.push({k:DK(o.x+.5,o.y+.5),f:()=>drawBomb(o,now)});
+  for(const o of clocks)items.push({k:DK(o.x+.5,o.y+.5),f:()=>drawClock(o,now)});
+  for(const o of walls)items.push({k:DK(o.x+.5,o.y+.5),f:()=>drawWall(o,now)});
+  for(const m of samples){const {x,y}=m.p;items.push({k:DK(x,y),f:()=>m.cl?cube(x,y,m.s,BH*m.h,...segStyle(m.k*(n-1),n,dead,now),false):rcube(x,y,m.s,BH*m.h,...segStyle(m.k*(n-1),n,dead,now),0.36)})}
+  if(alive&&n>2&&skin!=='clasica'){const tl=at(s0+L);items.push({k:DK(tl.x,tl.y)-0.5,f:()=>{for(let i=0;i<4;i++){const ph=(now/700+i*0.27)%1,[sx,sy]=iso(tl.x+Math.sin(i*2.1)*0.25,tl.y+Math.cos(i*1.7)*0.25,BH*0.6+ph*TW*0.5),r=TW*0.05*(1-ph);
     ctx.globalAlpha=0.9*(1-ph);ctx.fillStyle=i%2?'#fff6b0':'#d8ff7a';ctx.beginPath();ctx.moveTo(sx,sy-r*2);ctx.lineTo(sx+r*.6,sy);ctx.lineTo(sx,sy+r*2);ctx.lineTo(sx-r*.6,sy);ctx.closePath();ctx.fill();ctx.fillRect(sx-r*2,sy-r*.3,r*4,r*.6)}ctx.globalAlpha=1}})}
-  items.push({k:head.x+head.y+0.01,f:()=>drawHead(head,0.9,TW*0.58,dir,now,segStyle(0,n,dead,now))});
+  items.push({k:DK(head.x,head.y)+0.01,f:()=>drawHead(head,0.9,TW*0.58,dir,now,segStyle(0,n,dead,now))});
   items.sort((a,b)=>a.k-b.k);for(const it of items)it.f();
   // partículas
   for(const p of parts){const [sx,sy]=iso(p.x,p.y,p.z),s=TW*0.14*p.t;ctx.globalAlpha=Math.min(1,p.t*1.5);ctx.fillStyle=p.c;ctx.fillRect(sx-s/2,sy-s/2,s,s)}

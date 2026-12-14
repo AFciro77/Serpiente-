@@ -77,6 +77,10 @@ body.ctrledit #ctrlEd{display:block}#ctrlEd p{margin:0 0 8px;font-size:14px;colo
 .btn.huntb{background:#8a4dff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:6px}
 .btn.huntb small{font-size:13px;font-weight:700;color:#e9dbff}
 #hand{width:min(96vw,430px);display:none;flex-direction:column;gap:6px;pointer-events:auto}
+#skinB,#ctlB{font-size:16px;line-height:1.15}
+body.ctl-arrastrar #pad>button,body.ctl-toques #pad>button{visibility:hidden}
+#tapdot{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #c6f432;pointer-events:none;z-index:4;opacity:0}
+#tapdot.on{animation:tapd .35s ease-out}@keyframes tapd{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(1.3)}}
 body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:none}
 #energy{position:relative;height:22px;border-radius:999px;background:#1a1030;border:2px solid #5a3a8a;overflow:hidden}
 #enFill{position:absolute;left:0;top:0;bottom:0;width:50%;background:linear-gradient(90deg,#8a4dff,#d58bff);transition:width .15s linear}
@@ -119,7 +123,7 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
   <button class="d" data-d="0,1" aria-label="Abajo"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg></button>
   <button class="l" data-d="-1,0" aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg></button>
 </div></div>
-<div id="hint">También puedes deslizar el dedo sobre el tablero</div>
+<div id="hint">También puedes deslizar el dedo sobre el tablero</div><div id="tapdot"></div>
 <div id="hand">
   <div id="energy"><div id="enFill"></div><b id="enNum">5</b></div>
   <div id="cards"></div>
@@ -140,6 +144,7 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
   <button class="btn huntb" id="huntB" type="button"><span>Atrápame si puedes</span><small id="huntLv">Nivel 1 · tú pones las trampas</small></button>
   <div class="row"><button class="btn" id="watch" type="button">Ver a la IA</button><button class="btn" id="snd" type="button">Sonido</button></div>
   <button class="btn" id="maskB" type="button">Máscara de soldar</button>
+  <div class="row"><button class="btn" id="skinB" type="button">Apariencia</button><button class="btn" id="ctlB" type="button">Control</button></div>
   <button class="btn" id="ctrlB" type="button">Ajustar controles</button>
   <p class="small">Récord: <b id="best2">0</b></p>
 </div></div>
@@ -148,6 +153,7 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
 <div class="ov" id="paused"><div class="card">
   <h2>Pausa</h2>
   <button class="btn main" id="resume" type="button">Seguir</button>
+  <button class="btn" id="ctlB2" type="button">Control</button>
   <button class="btn" id="ctrlB2" type="button">Ajustar controles</button>
   <button class="btn" id="toMenu1" type="button">Menú</button>
 </div></div>
@@ -405,13 +411,21 @@ function press(x,y){const b=btn[x+','+y];if(!b)return;b.classList.add('on');clea
 function steer(x,y){if(!playing()||!alive||wheelOpen)return;if(turnQ.length<2)turnQ.push([x,y]);press(x,y);sfx.turn()}
 // deslizar: se convierte el gesto de pantalla a dirección del tablero isométrico
 let sw=null;
-cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY};if(mode==='hunt'&&alive)tapBoard(e.clientX,e.clientY)});
-cv.addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)<26)return;
-  const gx=dx/TW+dy/TH,gy=dy/TH-dx/TW;let d;
-  const ax=Math.abs(gx),ay=Math.abs(gy);
-  if(Math.min(ax,ay)/Math.max(ax,ay)>0.8){const last=turnQ[turnQ.length-1]||dirNow;d=last[0]!==0?[0,Math.sign(gy)]:[Math.sign(gx),0]}
-  else d=ax>ay?[Math.sign(gx),0]:[0,Math.sign(gy)];
-  steer(d[0],d[1]);sw={x:e.clientX,y:e.clientY}});
+let ctl=store.get('serpiente-juego-ctl','cruceta');const CTLS={cruceta:'Cruceta',arrastrar:'Arrastrar',toques:'Toques'};if(!CTLS[ctl])ctl='cruceta';
+const CTLHINT={cruceta:'También puedes deslizar el dedo sobre el tablero',arrastrar:'Mantén el dedo en la pantalla y muévelo hacia donde quieras ir',toques:'Toca la pantalla hacia donde quieres que gire'};
+function setCtl(v){ctl=v;store.set('serpiente-juego-ctl',v);document.body.classList.remove('ctl-cruceta','ctl-arrastrar','ctl-toques');document.body.classList.add('ctl-'+v);
+  for(const id of['ctlB','ctlB2']){const b=$(id);if(b)b.innerHTML='Control: <b>'+CTLS[v]+'</b>'}const h=$('hint');if(h)h.textContent=CTLHINT[v]}
+function toDir(gx,gy){const ax=Math.abs(gx),ay=Math.abs(gy);if(Math.min(ax,ay)/Math.max(ax,ay)>0.8){const last=turnQ[turnQ.length-1]||dirNow;return last[0]!==0?[0,Math.sign(gy)]:[Math.sign(gx),0]}
+  return ax>ay?[Math.sign(gx),0]:[0,Math.sign(gy)]}
+function tapTurn(cx,cy){// toques: gira hacia donde tocas, visto desde la cabeza
+  const h=snake[0],[sx,sy]=iso(h.x+.5,h.y+.5,0);
+  const dx=cx-sx,dy=cy-sy,gx=dx/TW+dy/TH,gy=dy/TH-dx/TW,last=turnQ[turnQ.length-1]||dirNow;
+  const d=last[0]!==0?[0,Math.sign(gy)||1]:[Math.sign(gx)||1,0];steer(d[0],d[1]);
+  const t=$('tapdot');t.style.left=cx+'px';t.style.top=cy+'px';t.classList.remove('on');void t.offsetWidth;t.classList.add('on')}
+cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY};if(mode==='hunt'&&alive){tapBoard(e.clientX,e.clientY);return}if(ctl==='toques'&&mode==='play'){sw=null;tapTurn(e.clientX,e.clientY)}});
+cv.addEventListener('pointermove',e=>{if(!sw||ctl==='toques')return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)<(ctl==='arrastrar'?16:26))return;
+  const d=toDir(dx/TW+dy/TH,dy/TH-dx/TW);const last=turnQ[turnQ.length-1]||dirNow;
+  if(ctl!=='arrastrar'||d[0]!==last[0]||d[1]!==last[1])steer(d[0],d[1]);sw={x:e.clientX,y:e.clientY}});
 ['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,()=>{sw=null}));
 const keyDir={arrowup:[0,-1],w:[0,-1],arrowright:[1,0],d:[1,0],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0]};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(keyDir[k]){e.preventDefault();steer(...keyDir[k])}
@@ -534,9 +548,11 @@ function rcube(x,y,s,h,top,left,right,rr=0.3,gloss=true){// cubo con esquinas re
     const c=ny>=nx?left:right;ctx.fillStyle=c;ctx.strokeStyle=c;ctx.lineWidth=0.8;ctx.beginPath();ctx.moveTo(...T[i]);ctx.lineTo(...T[j]);ctx.lineTo(...B[j]);ctx.lineTo(...B[i]);ctx.closePath();ctx.fill();ctx.stroke()}
   ctx.fillStyle=top;ctx.beginPath();ctx.moveTo(...T[0]);for(let i=1;i<n;i++)ctx.lineTo(...T[i]);ctx.closePath();ctx.fill();
   if(gloss){const [gx,gy]=iso(x-a*0.35,y-a*0.35,h);ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(gx,gy,TW*s*0.17,TW*s*0.08,0,0,7);ctx.fill()}}
+let skin=store.get('serpiente-juego-skin','bloques');if(skin!=='clasica')skin='bloques';const SKINS={bloques:'Bloques',clasica:'Clásica'};
+function setSkin(v){skin=v;store.set('serpiente-juego-skin',v);const b=$('skinB');if(b)b.innerHTML='Apariencia: <b>'+SKINS[v]+'</b>'}
 function segStyle(i,n,dead,now){
   if(dead&&Math.floor(now/120)%2)return['#ffd0da','#d66a85','#a84862'];
-  const k=n>1?i/(n-1):0,hue=78+k*92;
+  const k=n>1?i/(n-1):0;if(skin==='clasica'){const hue=82+k*78;return[`hsl(${hue} 88% 60%)`,`hsl(${hue} 78% 41%)`,`hsl(${hue} 72% 31%)`]}const hue=78+k*92;
   return[`hsl(${hue} 85% 62%)`,`hsl(${hue} 75% 46%)`,`hsl(${hue} 70% 36%)`]}
 // gestos: abre los ojos al ver una manzana enfrente, mira las bombas cercanas con miedo, ojos en X al chocar
 const MOOD={key:null,wowT:-1e9,sc:0,t:0};
@@ -565,6 +581,8 @@ $('padw').addEventListener('pointerdown',e=>{if(!document.body.classList.contain
 addEventListener('pointermove',e=>{if(!ctrlDrag)return;CTRL.x=(e.clientX-ctrlDrag.dx)/innerWidth;CTRL.y=(e.clientY-ctrlDrag.dy)/innerHeight;applyCtrl()});
 addEventListener('pointerup',()=>{ctrlDrag=null});addEventListener('resize',applyCtrl);applyCtrl();
 $('maskB').addEventListener('click',()=>setGear(GORDER[(GORDER.indexOf(gear)+1)%GORDER.length]));setGear(gear);
+$('skinB').addEventListener('click',()=>setSkin(skin==='bloques'?'clasica':'bloques'));setSkin(skin);
+setCtl(ctl);const nextCtl=()=>setCtl(ctl==='cruceta'?'arrastrar':ctl==='arrastrar'?'toques':'cruceta');$('ctlB').addEventListener('click',nextCtl);$('ctlB2').addEventListener('click',nextCtl);
 // ---- rueda de equipo (se abre tocando el centro de la cruceta) ----
 const WSL=[{id:'none',n:'Sin equipo'},{id:'mask',n:'Máscara de soldar'},{id:'glasses',n:'Lentes pixel'},{id:'hardhat',n:'Casco de obra'},{id:'party',n:'Gorro de fiesta'},{lock:1}];
 let wheelOpen=false,wHover=-1,wDrag=null;
@@ -603,7 +621,7 @@ $('wheel').addEventListener('pointerdown',e=>{if(wDrag)return;const p=wPick(e.cl
 
 // cabeza con frente tipo auto: arriba plano atrás y un "parabrisas" inclinado adelante donde van los ojos
 const HEADC=-0.1,HOOD=0.5;
-function headZ(u,s,h){const a=s/2;return u<=HEADC?h:h-(h-h*HOOD)*Math.min(1,(u-HEADC)/(a-HEADC))}
+function headZ(u,s,h){if(skin==='clasica')return h;const a=s/2;return u<=HEADC?h:h-(h-h*HOOD)*Math.min(1,(u-HEADC)/(a-HEADC))}
 function carHead(p,s,h,dx,dy,top,left,right){
   const a=s/2,r=s*0.28,K=5,P=[],x=p.x,y=p.y,px=-dy,py=dx;
   const cs=[[x+a-r,y+a-r,0],[x-a+r,y+a-r,90],[x-a+r,y-a+r,180],[x+a-r,y-a+r,270]];
@@ -619,11 +637,11 @@ function carHead(p,s,h,dx,dy,top,left,right){
     for(const i of fr)ctx.lineTo(...T[i]);ctx.lineTo(...(L?R2:R1));ctx.closePath();ctx.fill();
     ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=Math.max(1,TW*0.02);ctx.beginPath();ctx.moveTo(...R1);ctx.lineTo(...R2);ctx.stroke()}
   const [gx,gy]=iso(x-dx*a*0.45-px*a*0.3,y-dy*a*0.45-py*a*0.3,h);ctx.fillStyle='rgba(255,255,255,.32)';ctx.beginPath();ctx.ellipse(gx,gy,TW*s*0.15,TW*s*0.07,0,0,7);ctx.fill()}
-function drawHead(p,s,h,dir,now,st){
-  carHead(p,s,h,dir[0],dir[1],...st);
+function drawHead(p,s,h,dir,now,st){const CL=skin==='clasica';
+  if(CL)cube(p.x,p.y,s,h,...st);else carHead(p,s,h,dir[0],dir[1],...st);
   const M=mood(now),dtm=Math.min(.1,Math.max(0,(now-MASK.t)/1000));MASK.t=now;
   MASK.v+=(((maskOn&&alive&&M.bomb)?1:0)-MASK.v)*Math.min(1,dtm*(M.bomb?7:3));
-  const cool=maskOn?Math.max(0.001,MASK.v):0,sqv=maskOn&&alive&&now-MASK.boom<420,eyeF=maskOn?0.1:0.22,eyeZ=headZ(eyeF,s,h);
+  const cool=maskOn?Math.max(0.001,MASK.v):0,sqv=maskOn&&alive&&now-MASK.boom<420,eyeF=CL?(maskOn?0.38:0.18):(maskOn?0.1:0.22),eyeZ=headZ(eyeF,s,h);
   const [dx,dy]=dir,px=-dy,py=dx,wow=M.wow*(1-M.sc)*(1-cool),sc=M.sc*(1-cool);
   let lx=dx,ly=dy;if(M.bomb&&sc>.05){const vx=M.bomb.x+.5-p.x,vy=M.bomb.y+.5-p.y,l=Math.hypot(vx,vy)||1;lx=dx+(vx/l-dx)*sc;ly=dy+(vy/l-dy)*sc}
   const er=1+0.75*wow+0.4*sc,pr=1+0.35*wow-0.45*sc;
@@ -637,9 +655,9 @@ function drawHead(p,s,h,dir,now,st){
     ctx.fillStyle='#10201a';ctx.beginPath();ctx.ellipse(tx,ty,TW*0.06*pr,TW*0.055*pr,0,0,7);ctx.fill();
     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(tx-TW*0.02*pr,ty-TW*0.02*pr,TW*0.018*Math.max(.7,pr),0,7);ctx.fill();
     if(wow>.25||sc>.25){// cejas: arriba de sorpresa o inclinadas de miedo
-      const lift=ry*1.9+TW*0.04+TW*0.05*wow,tilt=sc>wow?side*TW*0.08*sc:0;ctx.strokeStyle='#10201a';ctx.lineWidth=Math.max(2,TW*0.05);ctx.lineCap='round';
+      const lift=CL?ry*1.35+TW*0.05*wow:ry*1.9+TW*0.04+TW*0.05*wow,tilt=sc>wow?side*TW*0.08*sc:0;ctx.strokeStyle='#10201a';ctx.lineWidth=Math.max(2,TW*0.05);ctx.lineCap='round';
       ctx.beginPath();ctx.moveTo(sx-rx*0.8,sy-lift-tilt);ctx.quadraticCurveTo(sx,sy-lift-TW*0.04*wow,sx+rx*0.8,sy-lift+tilt);ctx.stroke()}}
-  if(alive&&cool<.5){ctx.fillStyle='rgba(255,120,140,.45)';for(const sd of[-1,1]){const bf=Math.max(eyeF,0.22)+0.1,[bx,by]=iso(p.x+dx*bf+px*0.33*sd,p.y+dy*bf+py*0.33*sd,headZ(bf,s,h));ctx.beginPath();ctx.ellipse(bx,by,TW*0.075,TW*0.045,0,0,7);ctx.fill()}}
+  if(!CL&&alive&&cool<.5){ctx.fillStyle='rgba(255,120,140,.45)';for(const sd of[-1,1]){const bf=Math.max(eyeF,0.22)+0.1,[bx,by]=iso(p.x+dx*bf+px*0.33*sd,p.y+dy*bf+py*0.33*sd,headZ(bf,s,h));ctx.beginPath();ctx.ellipse(bx,by,TW*0.075,TW*0.045,0,0,7);ctx.fill()}}
   if(cool>0){// máscara de soldar: pieza aparte con grosor, separada de la cara, que gira desde la frente
     const e=Math.min(1,cool),th=(1-(1-e)**3)*Math.PI/2,hz=h*1.12,f=0.18+(s/2-0.08)*Math.sin(th),w=s/2+0.13,H=h*1.22,T=0.09,sn=Math.sin(th),cs=Math.cos(th);
     const P=(l,r,d=0)=>{const rb=r/TW*1.25,ox=-rb*cs+d*sn,oz=-r*sn+d*cs*TW*0.8;return iso(p.x+dx*(f+ox)+px*l,p.y+dy*(f+ox)+py*l,hz+oz)};
@@ -759,7 +777,10 @@ function render(now){
   const size=k=>0.9-0.24*k, BH=TW*0.42;
   // un bloque redondeado por casilla, con un bulto que viaja por el cuerpo después de comer
   const bump=d=>{let g=0;for(const l of lumps){const z=d-(l.i-s0);g=Math.max(g,l.g*Math.exp(-z*z/0.45))}return g};
-  const samples=[];for(let d=1;d<=L+1e-6;d++){const k=d/L,b=bump(d);samples.push({p:at(s0+d),k,s:Math.min(0.98,size(k)*(1+0.3*b)),h:1+0.35*b})}
+  const samples=[];if(skin==='clasica'){// tubo continuo (estilo original)
+    const ds=[];for(let d=0.45;d<L;d+=0.2)ds.push(d);for(let i=1;i<path.length;i++){const d=i-s0;if(d>0.45&&d<L)ds.push(d)}ds.push(L);ds.sort((a,b)=>a-b);
+    for(const d of ds){const k=d/L;samples.push({p:at(s0+d),k,s:0.8-0.2*k,h:TW*0.44/BH,cl:1})}}
+  else for(let d=1;d<=L+1e-6;d++){const k=d/L,b=bump(d);samples.push({p:at(s0+d),k,s:Math.min(0.98,size(k)*(1+0.3*b)),h:1+0.35*b})}
   const head=at(s0);
   // sombras
   ctx.fillStyle='rgba(10,40,15,.28)';ctx.beginPath();
@@ -778,8 +799,8 @@ function render(now){
   for(const o of bombs)items.push({k:o.x+o.y+1,f:()=>drawBomb(o,now)});
   for(const o of clocks)items.push({k:o.x+o.y+1,f:()=>drawClock(o,now)});
   for(const o of walls)items.push({k:o.x+o.y+1,f:()=>drawWall(o,now)});
-  for(const m of samples){const {x,y}=m.p;items.push({k:x+y,f:()=>rcube(x,y,m.s,BH*m.h,...segStyle(m.k*(n-1),n,dead,now),0.36)})}
-  if(alive&&n>2){const tl=at(s0+L);items.push({k:tl.x+tl.y-0.5,f:()=>{for(let i=0;i<4;i++){const ph=(now/700+i*0.27)%1,[sx,sy]=iso(tl.x+Math.sin(i*2.1)*0.25,tl.y+Math.cos(i*1.7)*0.25,BH*0.6+ph*TW*0.5),r=TW*0.05*(1-ph);
+  for(const m of samples){const {x,y}=m.p;items.push({k:x+y,f:()=>m.cl?cube(x,y,m.s,BH*m.h,...segStyle(m.k*(n-1),n,dead,now),false):rcube(x,y,m.s,BH*m.h,...segStyle(m.k*(n-1),n,dead,now),0.36)})}
+  if(alive&&n>2&&skin!=='clasica'){const tl=at(s0+L);items.push({k:tl.x+tl.y-0.5,f:()=>{for(let i=0;i<4;i++){const ph=(now/700+i*0.27)%1,[sx,sy]=iso(tl.x+Math.sin(i*2.1)*0.25,tl.y+Math.cos(i*1.7)*0.25,BH*0.6+ph*TW*0.5),r=TW*0.05*(1-ph);
     ctx.globalAlpha=0.9*(1-ph);ctx.fillStyle=i%2?'#fff6b0':'#d8ff7a';ctx.beginPath();ctx.moveTo(sx,sy-r*2);ctx.lineTo(sx+r*.6,sy);ctx.lineTo(sx,sy+r*2);ctx.lineTo(sx-r*.6,sy);ctx.closePath();ctx.fill();ctx.fillRect(sx-r*2,sy-r*.3,r*4,r*.6)}ctx.globalAlpha=1}})}
   items.push({k:head.x+head.y+0.01,f:()=>drawHead(head,0.9,TW*0.58,dir,now,segStyle(0,n,dead,now))});
   items.sort((a,b)=>a.k-b.k);for(const it of items)it.f();

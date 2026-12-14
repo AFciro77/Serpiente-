@@ -38,8 +38,14 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 .toast.out{opacity:0;transform:translateY(-8px)}
 @keyframes in{from{opacity:0;transform:scale(.9)}}
 #bottom{position:fixed;left:0;right:0;bottom:12px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
-#padw{width:176px;height:176px;display:grid;place-items:center}
-#pad{position:relative;width:156px;height:156px;transform:rotate(45deg)}
+#padw{width:calc(176px * var(--ps,1.15));height:calc(176px * var(--ps,1.15));display:grid;place-items:center}
+#pad{position:relative;width:156px;height:156px;transform:rotate(45deg) scale(var(--ps,1.15))}
+body.padfree #padw{position:fixed;left:var(--px);top:var(--py);transform:translate(-50%,-50%);pointer-events:auto;z-index:3}
+body.ctrledit #padw{outline:3px dashed #c6f432;outline-offset:4px;border-radius:28px;cursor:grab;touch-action:none;pointer-events:auto;z-index:7;background:#c6f43214}
+#ctrlEd{position:fixed;left:12px;right:12px;top:calc(70px + env(safe-area-inset-top));z-index:8;display:none;background:#0b2219f2;border:2px solid #2d6a4c;border-radius:18px;padding:12px 14px;text-align:center;box-shadow:0 10px 30px #0008}
+body.ctrledit #ctrlEd{display:block}#ctrlEd p{margin:0 0 8px;font-size:14px;color:#cfeedd}
+#ctrlEd label{display:flex;align-items:center;gap:10px;font-weight:800;margin-bottom:10px}#ctrlEd input{flex:1;accent-color:#c6f432;height:28px}
+#ctrlEd .row .btn{min-height:44px;font-size:17px}
 #pad button{position:absolute;width:52px;height:52px;border-radius:14px;border:2px solid #2d6a4c;background:#0c2a20d9;color:#cfeedd;display:grid;place-items:center;padding:0;pointer-events:auto;touch-action:none;transition:background .12s,transform .12s,box-shadow .12s}
 #pad button svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
 #pad .u{left:52px;top:0}#pad .r{left:104px;top:52px}#pad .d{left:52px;top:104px}#pad .l{left:0;top:52px}
@@ -134,6 +140,7 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
   <button class="btn huntb" id="huntB" type="button"><span>Atrápame si puedes</span><small id="huntLv">Nivel 1 · tú pones las trampas</small></button>
   <div class="row"><button class="btn" id="watch" type="button">Ver a la IA</button><button class="btn" id="snd" type="button">Sonido</button></div>
   <button class="btn" id="maskB" type="button">Máscara de soldar</button>
+  <button class="btn" id="ctrlB" type="button">Ajustar controles</button>
   <p class="small">Récord: <b id="best2">0</b></p>
 </div></div>
 
@@ -141,8 +148,10 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
 <div class="ov" id="paused"><div class="card">
   <h2>Pausa</h2>
   <button class="btn main" id="resume" type="button">Seguir</button>
+  <button class="btn" id="ctrlB2" type="button">Ajustar controles</button>
   <button class="btn" id="toMenu1" type="button">Menú</button>
 </div></div>
+<div id="ctrlEd"><p>Arrastra la cruceta a donde quieras</p><label>Tamaño <input id="ctrlS" type="range" min="60" max="180" step="5"><b id="ctrlV">115%</b></label><div class="row"><button class="btn" id="ctrlReset" type="button">Restablecer</button><button class="btn main" id="ctrlOk" type="button">Listo</button></div></div>
 
 <div class="ov" id="over"><div class="card">
   <h2 id="overT">¡Fin del juego!</h2>
@@ -325,6 +334,14 @@ function reset(m){
   snake=hm?[{x:6,y:7},{x:5,y:7},{x:4,y:7},{x:3,y:7},{x:2,y:7}]:[{x:4,y:7},{x:3,y:7},{x:2,y:7}];
   prev=snake.map(p=>({...p}));grow=0;apples=[];bombs=[];clocks=[];walls=[];ices=[];swirls=[];score=0;sinceEat=0;slowUntil=0;
   turnQ=[];dirNow=[1,0];alive=true;acc=0;spawnApple();nextEvent=performance.now()+6000+Math.random()*4000;hud()}
+// ---- controles ajustables: tamaño y posición de la cruceta ----
+let CTRL=store.get('serpiente-juego-ctrl',{s:1.15,x:null,y:null}),ctrlFrom=null,ctrlDrag=null;
+function applyCtrl(){const b=document.body,s=CTRL.s;b.style.setProperty('--ps',s);const free=CTRL.x!=null;b.classList.toggle('padfree',free);
+  if(free){const r=88*s;CTRL.x=Math.min(1,Math.max(0,CTRL.x));CTRL.y=Math.min(1,Math.max(0,CTRL.y));
+    b.style.setProperty('--px',Math.min(innerWidth-r,Math.max(r,CTRL.x*innerWidth))+'px');b.style.setProperty('--py',Math.min(innerHeight-r,Math.max(r,CTRL.y*innerHeight))+'px')}
+  $('ctrlS').value=Math.round(s*100);$('ctrlV').textContent=Math.round(s*100)+'%';if(typeof resize==='function'&&cv)resize()}
+function ctrlEdit(from){ctrlFrom=from;show(null);document.body.classList.add('ctrledit')}
+function ctrlDone(){document.body.classList.remove('ctrledit');store.set('serpiente-juego-ctrl',CTRL);show(ctrlFrom);if(ctrlFrom==='paused')last=performance.now()}
 function show(id){for(const o of ['menu','paused','over','huntIntro','huntOver'])$(o).classList.toggle('on',o===id)}
 function gameOver(now,why){
   alive=false;shake=why==='bomb'?1.5:1;why==='bomb'?sfx.boom():sfx.crash();const h=snake[0];
@@ -530,6 +547,13 @@ function setGear(g){gear=g;maskOn=g==='mask';gearT=performance.now();store.set('
   const wb=$('wheelBtn');if(wb)wb.classList.toggle('eq',g!=='none');const b=$('maskB');if(b)b.innerHTML='Equipo: <b>'+GEAR[g]+'</b>'}
 function setMask(v){setGear(v?'mask':'none')}
 const GORDER=['none','mask','glasses','hardhat','party'];
+$('ctrlB').addEventListener('click',()=>ctrlEdit('menu'));$('ctrlB2').addEventListener('click',()=>ctrlEdit('paused'));
+$('ctrlOk').addEventListener('click',ctrlDone);$('ctrlReset').addEventListener('click',()=>{CTRL={s:1.15,x:null,y:null};applyCtrl()});
+$('ctrlS').addEventListener('input',e=>{CTRL.s=e.target.value/100;applyCtrl()});
+$('padw').addEventListener('pointerdown',e=>{if(!document.body.classList.contains('ctrledit'))return;e.preventDefault();e.stopPropagation();
+  const r=$('padw').getBoundingClientRect();ctrlDrag={dx:e.clientX-(r.left+r.width/2),dy:e.clientY-(r.top+r.height/2)};$('padw').setPointerCapture?.(e.pointerId)},true);
+addEventListener('pointermove',e=>{if(!ctrlDrag)return;CTRL.x=(e.clientX-ctrlDrag.dx)/innerWidth;CTRL.y=(e.clientY-ctrlDrag.dy)/innerHeight;applyCtrl()});
+addEventListener('pointerup',()=>{ctrlDrag=null});addEventListener('resize',applyCtrl);applyCtrl();
 $('maskB').addEventListener('click',()=>setGear(GORDER[(GORDER.indexOf(gear)+1)%GORDER.length]));setGear(gear);
 // ---- rueda de equipo (se abre tocando el centro de la cruceta) ----
 const WSL=[{id:'none',n:'Sin equipo'},{id:'mask',n:'Máscara de soldar'},{id:'glasses',n:'Lentes pixel'},{id:'hardhat',n:'Casco de obra'},{id:'party',n:'Gorro de fiesta'},{lock:1}];

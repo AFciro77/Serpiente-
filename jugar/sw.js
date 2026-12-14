@@ -1,5 +1,5 @@
 // Guarda la app para que abra sin internet. Cambia VERSION al publicar cambios.
-const VERSION='serpiente-juego-v5';
+const VERSION='serpiente-juego-v6';
 const CORE=['./','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('serpiente-juego')&&n!==VERSION||n==='serpiente-v1').map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});

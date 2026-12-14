@@ -127,6 +127,7 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
   <button class="btn main" id="play" type="button">Jugar</button>
   <button class="btn huntb" id="huntB" type="button"><span>Atrápame si puedes</span><small id="huntLv">Nivel 1 · tú pones las trampas</small></button>
   <div class="row"><button class="btn" id="watch" type="button">Ver a la IA</button><button class="btn" id="snd" type="button">Sonido</button></div>
+  <button class="btn" id="maskB" type="button">Máscara de soldar</button>
   <p class="small">Récord: <b id="best2">0</b></p>
 </div></div>
 
@@ -335,7 +336,7 @@ function event(now){
   else if(r<.85){const f=free(4);if(f.length){bombs.push({...pick(f),t0:now,until:now+6000});toast('¡Cuidado, bomba!','bomb');sfx.drop()}}
   else{let k=0;for(let i=0;i<4;i++)if(spawnApple(false,10000))k++;if(k){toast('¡Lluvia de manzanas!');sfx.gold()}}
   nextEvent=now+7000+Math.random()*7000}
-function explode(o,now){sfx.boom();burst(o.x+.5,o.y+.5,['#ff8a1a','#ffd23f','#444','#fff'],26);shake=Math.max(shake,0.6);
+function explode(o,now){sfx.boom();if(Math.max(Math.abs(o.x-snake[0].x),Math.abs(o.y-snake[0].y))<=5)MASK.boom=now;burst(o.x+.5,o.y+.5,['#ff8a1a','#ffd23f','#444','#fff'],26);shake=Math.max(shake,0.6);
   const hit=p=>Math.abs(p.x-o.x)<=1&&Math.abs(p.y-o.y)<=1;
   if(hit(snake[0])){gameOver(now,'bomb');return}
   const i=snake.findIndex((p,j)=>j>0&&hit(p));
@@ -490,7 +491,7 @@ $('huntB').addEventListener('click',()=>startHunt(lvlMax));
 $('hiGo').addEventListener('click',()=>{mode='hunt';acc=-5;show(null);last=performance.now();toast('¡A cazar!')});
 $('hoNext').addEventListener('click',()=>startHunt(HS.nextLv));
 for(const id of ['hiMenu','hoMenu'])$(id).addEventListener('click',()=>{reset('demo');show('menu')});
-if(location.hash==='#prueba')window.__g={HS,st:()=>({snake,apples,bombs,walls,dirNow,mode,alive}),tap:(x,y)=>{const [sx,sy]=iso(x+.5,y+.5);tapBoard(sx,sy)},sel:selectCard,think};
+if(location.hash==='#prueba')window.__g={HS,setMask,st:()=>({snake,apples,bombs,walls,dirNow,mode,alive}),tap:(x,y)=>{const [sx,sy]=iso(x+.5,y+.5);tapBoard(sx,sy)},sel:selectCard,think};
 
 /* ---------- dibujo ---------- */
 function cube(x,y,s,h,top,left,right,edge=true){
@@ -513,13 +514,20 @@ function mood(now){
   MOOD.sc+=((bomb&&alive?1:0)-MOOD.sc)*Math.min(1,dt*10);
   const t=(now-MOOD.wowT)/1000,wow=alive&&t>=0&&t<1.1?(t<.12?t/.12:t<.6?1:1-(t-.6)/.5):0;
   return {wow,sc:MOOD.sc,bomb}}
+const MASK={v:0,t:0,boom:-1e9};let maskOn=store.get('serpiente-juego-mask',false);
+function setMask(v){maskOn=v;store.set('serpiente-juego-mask',v);const b=$('maskB');if(b)b.innerHTML='Máscara de soldar: <b>'+(v?'puesta':'guardada')+'</b>'}
+$('maskB').addEventListener('click',()=>setMask(!maskOn));setMask(maskOn);
 function drawHead(p,s,h,dir,now,st){
   cube(p.x,p.y,s,h,...st);
-  const [dx,dy]=dir,px=-dy,py=dx,M=mood(now),wow=M.wow*(1-M.sc),sc=M.sc;
+  const M=mood(now),dtm=Math.min(.1,Math.max(0,(now-MASK.t)/1000));MASK.t=now;
+  MASK.v+=(((maskOn&&alive&&M.bomb)?1:0)-MASK.v)*Math.min(1,dtm*(M.bomb?7:3));
+  const cool=maskOn?Math.max(0.001,MASK.v):0,sqv=maskOn&&alive&&now-MASK.boom<420,eyeF=maskOn?0.38:0.18;
+  const [dx,dy]=dir,px=-dy,py=dx,wow=M.wow*(1-M.sc)*(1-cool),sc=M.sc*(1-cool);
   let lx=dx,ly=dy;if(M.bomb&&sc>.05){const vx=M.bomb.x+.5-p.x,vy=M.bomb.y+.5-p.y,l=Math.hypot(vx,vy)||1;lx=dx+(vx/l-dx)*sc;ly=dy+(vy/l-dy)*sc}
   const er=1+0.75*wow+0.4*sc,pr=1+0.35*wow-0.45*sc;
   for(const side of[-1,1]){
-    const ex=p.x+dx*0.18+px*0.21*side,ey=p.y+dy*0.18+py*0.21*side,[sx,sy]=iso(ex,ey,h),rx=TW*0.12*er,ry=TW*0.09*er;
+    const ex=p.x+dx*eyeF+px*0.21*side,ey=p.y+dy*eyeF+py*0.21*side,[sx,sy]=iso(ex,ey,h),rx=TW*0.12*er,ry=TW*0.09*er;
+    if(sqv)continue;
     ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(sx,sy,rx,ry,0,0,7);ctx.fill();
     if(!alive){ctx.strokeStyle='#10201a';ctx.lineWidth=Math.max(1.5,TW*0.035);ctx.lineCap='round';const k=TW*0.055;
       ctx.beginPath();ctx.moveTo(sx-k,sy-k);ctx.lineTo(sx+k,sy+k);ctx.moveTo(sx+k,sy-k);ctx.lineTo(sx-k,sy+k);ctx.stroke();continue}
@@ -529,10 +537,36 @@ function drawHead(p,s,h,dir,now,st){
     if(wow>.25||sc>.25){// cejas: arriba de sorpresa o inclinadas de miedo
       const lift=ry*1.35+TW*0.05*wow,tilt=sc>wow?side*TW*0.08*sc:0;ctx.strokeStyle='#10201a';ctx.lineWidth=Math.max(2,TW*0.05);ctx.lineCap='round';
       ctx.beginPath();ctx.moveTo(sx-rx*0.8,sy-lift-tilt);ctx.quadraticCurveTo(sx,sy-lift-TW*0.04*wow,sx+rx*0.8,sy-lift+tilt);ctx.stroke()}}
+  if(cool>0){// máscara de soldar: pieza aparte con grosor, separada de la cara, que gira desde la frente
+    const e=Math.min(1,cool),th=(1-(1-e)**3)*Math.PI/2,hz=h*1.12,f=0.18+(s/2-0.08)*Math.sin(th),w=s/2+0.13,H=h*1.22,T=0.09,sn=Math.sin(th),cs=Math.cos(th);
+    const P=(l,r,d=0)=>{const rb=r/TW*1.25,ox=-rb*cs+d*sn,oz=-r*sn+d*cs*TW*0.8;return iso(p.x+dx*(f+ox)+px*l,p.y+dy*(f+ox)+py*l,hz+oz)};
+    const poly2=(pts,c,st)=>{ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(...pts[0]);for(const q of pts.slice(1))ctx.lineTo(...q);ctx.closePath();ctx.fill();if(st){ctx.strokeStyle=st;ctx.lineWidth=Math.max(1,TW*0.025);ctx.stroke()}};
+    // sombra que la máscara proyecta sobre la cabeza
+    ctx.globalAlpha=.28*e;poly2([iso(p.x+dx*s/2+px*s/2,p.y+dy*s/2+py*s/2,h*0.95),iso(p.x+dx*s/2-px*s/2,p.y+dy*s/2-py*s/2,h*0.95),iso(p.x+dx*s/2-px*s/2,p.y+dy*s/2-py*s/2,h*0.15),iso(p.x+dx*s/2+px*s/2,p.y+dy*s/2+py*s/2,h*0.15)],'#000');ctx.globalAlpha=1;
+    // correa
+    ctx.strokeStyle='#2a2e35';ctx.lineWidth=Math.max(2,TW*0.07);ctx.lineCap='round';
+    for(const l of[-w*0.95,w*0.95]){ctx.beginPath();ctx.moveTo(...P(l,H*0.12,T*0.5));ctx.lineTo(...iso(p.x-dx*0.15+px*l*0.9,p.y-dy*0.15+py*l*0.9,h*1.02));ctx.stroke()}
+    // canto (grosor) y placa trasera
+    poly2([P(w,0),P(-w,0),P(-w,H),P(w,H)],'#22262c');
+    poly2([P(-w,0),P(-w,H),P(-w,H,T),P(-w,0,T)],'#2c3139');poly2([P(w,0),P(w,H),P(w,H,T),P(w,0,T)],'#2c3139');
+    poly2([P(w,H),P(-w,H),P(-w,H,T),P(w,H,T)],'#1c1f24');poly2([P(w,0),P(-w,0),P(-w,0,T),P(w,0,T)],'#3a4049');
+    // placa frontal
+    poly2([P(w,0,T),P(-w,0,T),P(-w,H,T),P(w,H,T)],'#565e6a','#7d8794');
+    poly2([P(w,H*0.86,T),P(-w,H*0.86,T),P(-w,H,T),P(w,H,T)],'#3d434c');
+    poly2([P(w*0.68,H*0.3,T),P(-w*0.68,H*0.3,T),P(-w*0.68,H*0.6,T),P(w*0.68,H*0.6,T)],'#232830');
+    poly2([P(w*0.6,H*0.34,T*1.3),P(-w*0.6,H*0.34,T*1.3),P(-w*0.6,H*0.56,T*1.3),P(w*0.6,H*0.56,T*1.3)],'#0b1912');
+    poly2([P(w*0.55,H*0.37,T*1.35),P(w*0.12,H*0.37,T*1.35),P(w*0.22,H*0.52,T*1.35),P(w*0.62,H*0.52,T*1.35)],'rgba(120,255,170,.25)');
+    for(const l of[-w*0.86,w*0.86]){const [cx,cy]=P(l,H*0.45,T*1.1);ctx.fillStyle='#9aa3ad';ctx.beginPath();ctx.arc(cx,cy,TW*0.045,0,7);ctx.fill();ctx.fillStyle='#5b636e';ctx.beginPath();ctx.arc(cx+TW*0.01,cy+TW*0.01,TW*0.02,0,7);ctx.fill()}}
+  if(alive&&sqv){// aprieta los ojos con cada explosión: > <  (se asoman por encima de la máscara)
+    const pos=[-1,1].map(sd=>iso(p.x+dx*0.3+px*0.21*sd,p.y+dy*0.3+py*0.21*sd,h*1.22));const k=TW*0.095;
+    ctx.strokeStyle='#10201a';ctx.lineWidth=Math.max(2.5,TW*0.06);ctx.lineCap='round';ctx.lineJoin='round';
+    for(let i=0;i<2;i++){const [sx,sy]=pos[i],dirx=pos[1-i][0]>sx?1:-1;
+      ctx.fillStyle='#b8f04a';ctx.beginPath();ctx.ellipse(sx,sy,k*1.15,k*0.95,0,0,7);ctx.fill();
+      ctx.beginPath();ctx.moveTo(sx-dirx*k*0.7,sy-k*0.65);ctx.lineTo(sx+dirx*k*0.5,sy);ctx.lineTo(sx-dirx*k*0.7,sy+k*0.65);ctx.stroke()}}
   if(alive&&sc>.3){// gota de sudor
     const [gx,gy]=iso(p.x-dx*0.1+px*0.5,p.y-dy*0.1+py*0.5,h*1.05),b=Math.sin(now/90)*TW*0.03,r=TW*0.1*sc;
     ctx.fillStyle='#8fdcff';ctx.beginPath();ctx.moveTo(gx,gy-r*2.2+b);ctx.quadraticCurveTo(gx+r*1.1,gy+b,gx,gy+r+b);ctx.quadraticCurveTo(gx-r*1.1,gy+b,gx,gy-r*2.2+b);ctx.fill()}
-  if(alive&&(wow>.2||Math.sin(now/170)>0.55)){const L=0.28+0.12*wow,a=iso(p.x+dx*s/2,p.y+dy*s/2,h*0.45),b=iso(p.x+dx*(s/2+L),p.y+dy*(s/2+L),h*0.45);
+  if(alive&&cool<.3&&(wow>.2||Math.sin(now/170)>0.55)){const L=0.28+0.12*wow,a=iso(p.x+dx*s/2,p.y+dy*s/2,h*0.45),b=iso(p.x+dx*(s/2+L),p.y+dy*(s/2+L),h*0.45);
     ctx.strokeStyle='#ff3355';ctx.lineWidth=Math.max(2,TW*0.06);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()}}
 function drawApple(a,now){
   if(a.until&&a.until-now<2000&&Math.floor(now/120)%2)return;

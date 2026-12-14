@@ -74,6 +74,15 @@ body.ctrledit #ctrlEd{display:block}#ctrlEd p{margin:0 0 8px;font-size:14px;colo
 .btn{min-height:52px;border-radius:14px;border:0;font-weight:800;font-size:19px;background:#1f4d3a;color:var(--ink)}
 .btn.main{background:var(--lime);color:#13310f}
 .row{display:flex;gap:8px}.row .btn{flex:1}
+.reccard{max-height:92vh;overflow:auto}
+#recList{display:flex;flex-direction:column;gap:6px;text-align:left}
+.rrow{display:flex;align-items:center;gap:6px;background:#0f3226;border-radius:12px;padding:6px 6px 6px 10px}
+.rrow span{flex:1;font-size:15px;font-weight:700;line-height:1.15}
+.rrow span i{display:block;font-style:normal;font-size:12px;font-weight:600;color:#9fd3b8}
+.rrow button{width:42px;height:42px;border-radius:50%;border:0;font-size:18px;font-weight:800;background:#1f4d3a;color:#fff;flex:none}
+.rrow button.rec{background:#e23b4a}.rrow button.rec.on{background:#fff;color:#e23b4a;animation:blink .8s infinite}
+.rrow button:disabled{opacity:.3}
+@keyframes blink{50%{opacity:.5}}
 .legend{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;text-align:left;font-size:14px;align-items:center;background:#06150fcc;border-radius:14px;padding:8px 12px}
 .legend i{width:14px;height:14px;border-radius:50%;display:block}
 .small{font-size:13px;color:#a9d8b8}
@@ -145,12 +154,19 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
   <button class="btn main" id="play" type="button">Colores</button>
   <button class="btn huntb" id="numB" type="button"><span>Números</span><small>Cuenta del 1 al 10</small></button>
   <div class="row"><button class="btn" id="voiceB" type="button">Voz</button><button class="btn" id="snd" type="button">Sonido</button></div>
+  <button class="btn" id="recB" type="button">🎙️ Grabar mi voz</button>
   <button class="btn" id="huntB" type="button" hidden><small id="huntLv"></small></button><button class="btn" id="watch" type="button" hidden></button>
   <button class="btn" id="maskB" type="button">Máscara de soldar</button>
   <button class="btn" id="ctrlB" type="button">Ajustar controles</button>
   <p class="small">Récord: <b id="best2">0</b></p>
 </div></div>
 
+<div class="ov" id="recOv"><div class="card reccard">
+  <h2>Grabar mi voz</h2>
+  <p class="small">Toca <b>●</b>, di la frase y toca <b>■</b> para terminar. Las frases que grabes suenan con tu voz; las demás, con la voz del celular.</p>
+  <div id="recList"></div>
+  <button class="btn main" id="recDone" type="button">Listo</button>
+</div></div>
 <div id="wheel"><svg id="wsvg" viewBox="-180 -180 360 360"></svg><div class="tip">Desliza hacia un equipo y suelta · toca afuera para cerrar</div></div>
 <div class="ov" id="paused"><div class="card">
   <h2>Pausa</h2>
@@ -343,15 +359,37 @@ function setVoice(v){voiceOn=v;store.set('serpiente-ninos-voz',v);const b=$('voi
 function nextVoice(){if(!voiceOn){setVoice(true);vIdx=0}else if(vIdx+1>=VOPTS.length){setVoice(false);return}else vIdx++;
   store.set('serpiente-ninos-vidx',vIdx);setVoice(true);say('¡Hola! Así sueno yo')}
 if('speechSynthesis' in window){loadVoices();speechSynthesis.addEventListener('voiceschanged',loadVoices)}
-function say(t){if(!voiceOn||muted||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const o=VOPTS[vIdx]||{p:1.1,r:0.9};u.lang=o.v?o.v.lang:'es-MX';u.rate=o.r;u.pitch=o.p;
+const PHR=[['inicio_c','¡Vamos a comer frutas!','Al empezar Colores'],['manzana','¡Manzana! La manzana es de color rojo','Manzana'],['banana','¡Banana! La banana es de color amarillo','Banana'],
+  ['arandano','¡Arándanos! Los arándanos son de color azul','Arándanos'],['pera','¡Pera! La pera es de color verde','Pera'],['inicio_n','¡Vamos a contar!','Al empezar Números'],
+  ...[1,2,3,4,5,6,7,8,9,10].map(n=>['n'+n,['','Uno','Dos','Tres','Cuatro','Cinco','Seis','Siete','Ocho','Nueve','Diez'][n],'Número '+n]),['bien','¡Muy bien! Contaste hasta diez','Al llegar a 10']];
+const RECS={};let recAud=null;
+function idb(){return new Promise((ok,ko)=>{const r=indexedDB.open('serpiente-ninos-voz',1);r.onupgradeneeded=()=>r.result.createObjectStore('v');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+async function recLoad(){try{const db=await idb();const tx=db.transaction('v');const st=tx.objectStore('v');
+  await Promise.all(PHR.map(([k])=>new Promise(ok=>{const q=st.get(k);q.onsuccess=()=>{if(q.result)RECS[k]=URL.createObjectURL(q.result);ok()};q.onerror=()=>ok()})))}catch(e){}}
+async function recSave(k,blob){const db=await idb();await new Promise(ok=>{const tx=db.transaction('v','readwrite');blob?tx.objectStore('v').put(blob,k):tx.objectStore('v').delete(k);tx.oncomplete=ok;tx.onerror=ok});
+  if(RECS[k])URL.revokeObjectURL(RECS[k]);if(blob)RECS[k]=URL.createObjectURL(blob);else delete RECS[k]}
+function playRec(k){if(recAud){recAud.pause()}if('speechSynthesis' in window)speechSynthesis.cancel();recAud=new Audio(RECS[k]);recAud.play().catch(()=>{})}
+let recM=null,recK=null,recT=0;
+async function recStart(k){if(recM)recStop();try{const ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  const ch=[];recM=new MediaRecorder(ms);recK=k;recM.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
+  recM.onstop=async()=>{ms.getTracks().forEach(t=>t.stop());const kk=recK;recM=null;recK=null;clearTimeout(recT);
+    if(ch.length){await recSave(kk,new Blob(ch,{type:ch[0].type||'audio/webm'}));drawRec();playRec(kk)}else drawRec()};
+  recM.start();recT=setTimeout(recStop,7000);drawRec()}catch(e){toast('No se pudo usar el micrófono')}}
+function recStop(){if(recM&&recM.state!=='inactive')recM.stop()}
+function drawRec(){const L=$('recList');L.innerHTML='';for(const [k,t,lab] of PHR){const d=document.createElement('div');d.className='rrow';
+  const on=recK===k;d.innerHTML=`<span>${t}<i>${lab}${RECS[k]?' · ✓ grabada':''}</i></span><button class="rec${on?' on':''}" aria-label="Grabar">${on?'■':'●'}</button><button aria-label="Escuchar" ${RECS[k]?'':'disabled'}>▶</button><button aria-label="Borrar" ${RECS[k]?'':'disabled'}>✕</button>`;
+  const [bR,bP,bD]=d.querySelectorAll('button');bR.onclick=()=>on?recStop():recStart(k);bP.onclick=()=>playRec(k);bD.onclick=async()=>{await recSave(k,null);drawRec()};L.appendChild(d)}
+  const n=Object.keys(RECS).length;$('recB').textContent=n?`🎙️ Mi voz (${n} de ${PHR.length})`:'🎙️ Grabar mi voz'}
+recLoad().then(drawRec);
+function say(t,k){if(k&&RECS[k]&&voiceOn&&!muted){playRec(k);return}if(!voiceOn||muted||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const o=VOPTS[vIdx]||{p:1.1,r:0.9};u.lang=o.v?o.v.lang:'es-MX';u.rate=o.r;u.pitch=o.p;
   if(o.v)u.voice=o.v;speechSynthesis.speak(u)}catch(e){}}
 function bigWord(txt,col,sub){const w=$('word');w.querySelector('b').textContent=txt;w.querySelector('b').style.color=col;w.querySelector('small').textContent=sub||'';
   w.querySelector('small').style.display=sub?'inline-block':'none';w.classList.remove('pop');void w.offsetWidth;w.classList.add('pop')}
 function ateFruit(a){if(mode!=='play')return;const F=FR[a.f]||FR.manzana;
-  if(kmode==='numeros'){count++;bigWord(String(count),F.col,NUMS[count]);say(NUMS[count].toLowerCase());
-    if(count>=10){setTimeout(()=>{bigWord('¡MUY BIEN!','#ff4f7b','Contaste hasta 10');say('¡Muy bien! Contaste hasta diez');sfx.win();
+  if(kmode==='numeros'){count++;bigWord(String(count),F.col,NUMS[count]);say(NUMS[count].toLowerCase(),'n'+count);
+    if(count>=10){setTimeout(()=>{bigWord('¡MUY BIEN!','#ff4f7b','Contaste hasta 10');say('¡Muy bien! Contaste hasta diez','bien');sfx.win();
       for(let i=0;i<6;i++)setTimeout(()=>burst(2+Math.random()*10,2+Math.random()*10,['#ec2532','#ffc800','#2f6bff','#35b331','#fff'],30),i*180)},900);count=0}}
-  else{bigWord('¡'+F.n.toUpperCase()+'!',F.col,'');say('¡'+F.n+'! '+F.f);clearTimeout(ateFruit.t);
+  else{bigWord('¡'+F.n.toUpperCase()+'!',F.col,'');say('¡'+F.n+'! '+F.f,a.f);clearTimeout(ateFruit.t);
     ateFruit.t=setTimeout(()=>{if(mode==='play')bigWord('¡'+F.c+'!',F.col,'Es de color '+F.c.toLowerCase())},1100)}}
 function toast(text,kind=''){const d=document.createElement('div');d.className='toast '+kind;d.textContent=text;
   const box=$('toasts');box.prepend(d);while(box.children.length>2)box.lastChild.remove();
@@ -451,10 +489,10 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(keyDir[k]){e.preve
   else if(mode==='hunt'&&'1234'.includes(k)&&k)selectCard(+k-1)
   else if(k==='q'||k==='e'){wheelOpen?closeWheel(null):openWheel()}else if(wheelOpen&&(k==='1'||k==='2')){closeWheel(+k-1)}
   else if(k===' '||k==='p'||k==='escape'){if(wheelOpen){closeWheel(null);return}if((mode==='play'||mode==='hunt')&&alive)pause()}else if(k==='m')setMute(!muted)});
-function start(){audioOn();count=0;reset('play');acc=-5;show(null);say(kmode==='numeros'?'¡Vamos a contar!':'¡Vamos a comer frutas!');bigWord(kmode==='numeros'?'1, 2, 3…':'¡A comer!', '#ffc800',kmode==='numeros'?'Cuenta las frutas':'Mira los colores')}
+function start(){audioOn();count=0;reset('play');acc=-5;show(null);say(kmode==='numeros'?'¡Vamos a contar!':'¡Vamos a comer frutas!',kmode==='numeros'?'inicio_n':'inicio_c');bigWord(kmode==='numeros'?'1, 2, 3…':'¡A comer!', '#ffc800',kmode==='numeros'?'Cuenta las frutas':'Mira los colores')}
 function pause(){if((mode!=='play'&&mode!=='hunt')||!alive)return;pausedFrom=mode;mode='pause';show('paused')}
 $('play').addEventListener('click',()=>{kmode='colores';start()});$('numB').addEventListener('click',()=>{kmode='numeros';start()});
-$('voiceB').addEventListener('click',nextVoice);setVoice(voiceOn);$('again').addEventListener('click',start);
+$('voiceB').addEventListener('click',nextVoice);$('recB').addEventListener('click',()=>{drawRec();$('recOv').classList.add('on')});$('recDone').addEventListener('click',()=>{recStop();$('recOv').classList.remove('on')});setVoice(voiceOn);$('again').addEventListener('click',start);
 $('watch').addEventListener('click',()=>{audioOn();reset('demo');show(null);toast('Mirando a la IA · toca II para volver')});
 $('resume').addEventListener('click',()=>{mode=pausedFrom;show(null);last=performance.now()});
 for(const id of ['toMenu1','toMenu2'])$(id).addEventListener('click',()=>{reset('demo');show('menu')});

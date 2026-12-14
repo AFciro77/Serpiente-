@@ -78,6 +78,14 @@ body.ctrledit #ctrlEd{display:block}#ctrlEd p{margin:0 0 8px;font-size:14px;colo
 .btn.huntb small{font-size:13px;font-weight:700;color:#e9dbff}
 #hand{width:min(96vw,430px);display:none;flex-direction:column;gap:6px;pointer-events:auto}
 #skinB,#ctlB{font-size:16px;line-height:1.15}
+#guide{position:fixed;inset:0;z-index:9;display:none;background:#020a0766}#guide.on{display:block}
+#gtrail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#ghand{position:absolute;left:0;top:0;width:58px;height:72px;pointer-events:none;transform-origin:30px 3px;filter:drop-shadow(0 4px 6px #0008);will-change:transform}
+.grip{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:4px solid #c6f432;pointer-events:none;animation:grip .55s ease-out forwards}
+@keyframes grip{from{opacity:1;transform:scale(.3)}to{opacity:0;transform:scale(2.6)}}
+.gcard{position:absolute;left:50%;top:86px;transform:translateX(-50%);width:min(90vw,340px);background:#0b231cf2;border:2px solid #c6f432;border-radius:18px;padding:12px 14px;text-align:center}
+.gcard b{display:block;font-size:22px;color:#c6f432}.gcard p{margin:4px 0 10px;font-size:16px;color:#e6fff0;line-height:1.25}
+.gcard button{min-height:44px;padding:0 22px;border-radius:12px;border:0;background:#c6f432;color:#13310f;font-weight:800;font-size:17px}
 body.ctl-arrastrar #pad>button,body.ctl-toques #pad>button{visibility:hidden}
 #tapdot{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #c6f432;pointer-events:none;z-index:4;opacity:0}
 #tapdot.on{animation:tapd .35s ease-out}@keyframes tapd{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(1.3)}}
@@ -131,6 +139,8 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
 </div>
 </div>
 
+<div id="guide"><svg id="gtrail"></svg><div class="gcard"><b id="gT"></b><p id="gP"></p><button id="gOk" type="button">¡Entendido!</button></div>
+<div id="ghand"><svg viewBox="0 0 64 80" width="58" height="72"><path d="M26 7c0-3.5 2.2-6 5-6s5 2.5 5 6v25c3-2 8-1 8 3 3-2 8-1 8 3 3-1.5 7 0 7 4v14c0 13-9 22-21 22h-3c-8 0-13-4-17-11L4 47c-2-3.5 0-7 3.5-7 2 0 3.5 1 4.8 2.8L19 51V22c0-3 2-5 4-5 1.5 0 3 1 3 2z" fill="#fff" stroke="#10201a" stroke-width="3" stroke-linejoin="round"/><path d="M36 32v10M44 35v8M52 38v7" stroke="#10201a" stroke-width="2.4" stroke-linecap="round" opacity=".55"/></svg></div></div>
 <div class="ov on" id="menu"><div class="card">
   <h1>Serpiente 2.5D</h1>
   <p>Come manzanas, esquiva bombas y no choques.</p>
@@ -154,6 +164,7 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
   <h2>Pausa</h2>
   <button class="btn main" id="resume" type="button">Seguir</button>
   <button class="btn" id="ctlB2" type="button">Control</button>
+  <button class="btn" id="guideB" type="button">Ver guía del control</button>
   <button class="btn" id="ctrlB2" type="button">Ajustar controles</button>
   <button class="btn" id="toMenu1" type="button">Menú</button>
 </div></div>
@@ -432,11 +443,45 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(keyDir[k]){e.preve
   else if(mode==='hunt'&&'1234'.includes(k)&&k)selectCard(+k-1)
   else if(k==='q'||k==='e'){wheelOpen?closeWheel(null):openWheel()}else if(wheelOpen&&(k==='1'||k==='2')){closeWheel(+k-1)}
   else if(k===' '||k==='p'||k==='escape'){if(wheelOpen){closeWheel(null);return}if((mode==='play'||mode==='hunt')&&alive)pause()}else if(k==='m')setMute(!muted)});
-function start(){audioOn();reset('play');acc=-5;show(null);toast('¡Prepárate!')}
+function start(){audioOn();reset('play');acc=-5;show(null);toast('¡Prepárate!');
+  const seen=store.get('serpiente-juego-guia',{});if((seen[ctl]||0)<2||guideAsk){guideAsk=false;seen[ctl]=(seen[ctl]||0)+1;store.set('serpiente-juego-guia',seen);showGuide()}}
+/* ---------- guía animada con una mano ---------- */
+let guideOn=false,guideAsk=false,gRAF=0;
+const GTXT={cruceta:['Cruceta','Toca las flechas para girar. Cada flecha apunta hacia donde va la serpiente en el tablero.'],
+  arrastrar:['Arrastrar','Mantén el dedo en la pantalla y muévelo en diagonal hacia donde quieres ir.'],
+  toques:['Toques','Toca la pantalla al lado de la cabeza: la serpiente gira hacia ese lado.']};
+function showGuide(){guideOn=true;const G=$('guide');G.classList.add('on');$('gT').textContent='Cómo se juega: '+GTXT[ctl][0];$('gP').textContent=GTXT[ctl][1];
+  const hand=$('ghand'),tr=$('gtrail');tr.innerHTML='';const t0=performance.now();
+  const ctr=el=>{const r=el.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
+  const hd=()=>{const h=snake[0];return iso(h.x+.5,h.y+.5,TW*0.3)};
+  const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2,lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  let keys;// [tiempo, punto, apretado, accion]
+  if(ctl==='cruceta'){const A=ctr(btn['1,0']),B=ctr(btn['0,1']),O=[A[0]+60,A[1]+140];
+    keys=[[0,O,0],[700,A,0],[800,A,1,()=>press(1,0)],[1050,A,0],[1700,B,0],[1800,B,1,()=>press(0,1)],[2050,B,0],[2900,O,0]]}
+  else if(ctl==='arrastrar'){const c=[ox,oy+N*TH*0.5],P1=[c[0]+70,c[1]+40],P2=[P1[0]+70,P1[1]-40],O=[c[0]+40,c[1]+150];
+    keys=[[0,O,0],[600,c,0],[700,c,1,'trail'],[1400,P1,1],[1700,P1,1],[2400,P2,1],[2600,P2,0],[3200,O,0]]}
+  else{const H=hd(),L=[H[0]-80,H[1]+50],R=[H[0]+80,H[1]+50],O=[H[0],H[1]+180];
+    keys=[[0,O,0],[700,L,0],[800,L,1,'tapL'],[1050,L,0],[1700,R,0],[1800,R,1,'tapR'],[2050,R,0],[2900,O,0]]}
+  const total=keys[keys.length-1][0]+400;let done=new Set(),trail=[];
+  const ripple=p=>{const d=document.createElement('div');d.className='grip';d.style.left=p[0]+'px';d.style.top=p[1]+'px';G.appendChild(d);setTimeout(()=>d.remove(),600)};
+  const arrowTo=(a,b,col)=>{tr.innerHTML+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10"/>`};
+  cancelAnimationFrame(gRAF);
+  const tick=now=>{if(!guideOn)return;const el=(now-t0)%total,loop=Math.floor((now-t0)/total);if(loop>=2){hideGuide();return}
+    let i=0;while(i<keys.length-1&&keys[i+1][0]<=el)i++;const a=keys[i],b=keys[Math.min(i+1,keys.length-1)],u=b[0]>a[0]?ease(Math.min(1,(el-a[0])/(b[0]-a[0]))):1;
+    const p=lerp(a[1],b[1],u),down=a[2]&&b[2]?1:a[2]&&!b[2]?1-u:0;
+    const id=loop+':'+i;if(!done.has(id)&&a[3]){done.add(id);{if(typeof a[3]==='function')a[3]();else if(a[3]==='trail'){trail=[];tr.innerHTML=''}
+      else{const H=hd();tr.innerHTML='';arrowTo(H,a[1],'#c6f432')}}ripple(a[1])}
+    if(el<50){tr.innerHTML='';trail=[]}
+    if(ctl==='arrastrar'&&a[2]&&b[2]){trail.push(p);tr.innerHTML=`<polyline points="${trail.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#c6f432" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`}
+    $('ghand').style.transform=`translate(${p[0]-30}px,${p[1]-3}px) scale(${1-0.12*down})`;gRAF=requestAnimationFrame(tick)};
+  gRAF=requestAnimationFrame(tick)}
+function hideGuide(){guideOn=false;cancelAnimationFrame(gRAF);$('guide').classList.remove('on');last=performance.now()}
 function pause(){if((mode!=='play'&&mode!=='hunt')||!alive)return;pausedFrom=mode;mode='pause';show('paused')}
 $('play').addEventListener('click',start);$('again').addEventListener('click',start);
 $('watch').addEventListener('click',()=>{audioOn();reset('demo');show(null);toast('Mirando a la IA · toca II para volver')});
-$('resume').addEventListener('click',()=>{mode=pausedFrom;show(null);last=performance.now()});
+$('gOk').addEventListener('click',e=>{e.stopPropagation();hideGuide()});$('guide').addEventListener('pointerdown',e=>{if(e.target.id!=='gOk')hideGuide()});
+$('guideB').addEventListener('click',()=>{mode=pausedFrom;show(null);last=performance.now();if(mode==='play'){guideAsk=false;showGuide()}});
+$('resume').addEventListener('click',()=>{mode=pausedFrom;show(null);last=performance.now();if(guideAsk&&mode==='play'){guideAsk=false;showGuide()}});
 for(const id of ['toMenu1','toMenu2'])$(id).addEventListener('click',()=>{reset('demo');show('menu')});
 $('pause').addEventListener('click',()=>{if(mode==='play'||mode==='hunt')pause();else{reset('demo');show('menu')}});
 $('snd').addEventListener('click',()=>{audioOn();setMute(!muted)});setMute(muted);
@@ -582,7 +627,7 @@ addEventListener('pointermove',e=>{if(!ctrlDrag)return;CTRL.x=(e.clientX-ctrlDra
 addEventListener('pointerup',()=>{ctrlDrag=null});addEventListener('resize',applyCtrl);applyCtrl();
 $('maskB').addEventListener('click',()=>setGear(GORDER[(GORDER.indexOf(gear)+1)%GORDER.length]));setGear(gear);
 $('skinB').addEventListener('click',()=>setSkin(skin==='bloques'?'clasica':'bloques'));setSkin(skin);
-setCtl(ctl);const nextCtl=()=>setCtl(ctl==='cruceta'?'arrastrar':ctl==='arrastrar'?'toques':'cruceta');$('ctlB').addEventListener('click',nextCtl);$('ctlB2').addEventListener('click',nextCtl);
+setCtl(ctl);const nextCtl=()=>{guideAsk=true;setCtl0()};const setCtl0=()=>setCtl(ctl==='cruceta'?'arrastrar':ctl==='arrastrar'?'toques':'cruceta');$('ctlB').addEventListener('click',nextCtl);$('ctlB2').addEventListener('click',nextCtl);
 // ---- rueda de equipo (se abre tocando el centro de la cruceta) ----
 const WSL=[{id:'none',n:'Sin equipo'},{id:'mask',n:'Máscara de soldar'},{id:'glasses',n:'Lentes pixel'},{id:'hardhat',n:'Casco de obra'},{id:'party',n:'Gorro de fiesta'},{lock:1}];
 let wheelOpen=false,wHover=-1,wDrag=null;
@@ -819,7 +864,7 @@ function frame(now){
   if(run&&alive){
     for(const o of bombs){const left=o.until-now,k=Math.floor(left/(left<1200?150:500));if(k!==o.tk){o.tk=k;if(left<2500)sfx.tick()}}
     let sp;if(mode==='hunt'){const h=snake[0],iced=ices.some(o=>Math.abs(h.x-o.x)<=1&&Math.abs(h.y-o.y)<=1);sp=HS.cfg.speed*(iced?0.45:1)}
-    else sp=(5+Math.min(6,score*0.12))*(slow?0.55:1)*(wheelOpen?0.15:1);
+    else sp=(5+Math.min(6,score*0.12))*(slow?0.55:1)*(wheelOpen?0.15:1)*(guideOn?0:1);if(guideOn&&mode==='play')nextEvent+=dt*1000;
     acc+=dt*sp;while(acc>=1&&alive&&(mode==='play'||mode==='demo'||mode==='hunt')){acc-=1;step(now)}frac=Math.min(acc,1);
     if(mode==='hunt'){if(alive)huntTick(now,dt)}else if(now>nextEvent)event(now);
     apples=apples.filter(a=>!a.until||a.until>now);

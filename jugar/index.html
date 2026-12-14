@@ -45,6 +45,12 @@ button:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 #pad .u{left:52px;top:0}#pad .r{left:104px;top:52px}#pad .d{left:52px;top:104px}#pad .l{left:0;top:52px}
 #pad .r svg{transform:rotate(90deg)}#pad .d svg{transform:rotate(180deg)}#pad .l svg{transform:rotate(-90deg)}
 #pad .c{position:absolute;left:52px;top:52px;width:52px;height:52px;border-radius:50%;background:#081a14cc;border:2px solid #1d4a37}
+#pad .c{pointer-events:auto;cursor:pointer;display:grid;place-items:center;touch-action:none}
+#pad .c svg{width:30px;height:30px;transform:rotate(-45deg);opacity:.9}
+#pad .c.eq{border-color:#c6f432;box-shadow:0 0 12px #c6f43277}
+#wheel{position:fixed;inset:0;display:none;place-items:center;z-index:6;background:radial-gradient(circle,#03100c40 0,#03100cc8 70%);touch-action:none;-webkit-user-select:none;user-select:none}
+#wheel.on{display:grid}#wsvg{width:min(88vw,360px);height:min(88vw,360px);overflow:visible;filter:drop-shadow(0 8px 24px #0009)}
+#wheel .tip{position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));text-align:center;font-size:14px;color:#cfeedd;opacity:.8}
 #pad button.on{background:var(--lime);color:#13310f;border-color:#eaff9a;box-shadow:0 0 18px #c6f43299;transform:scale(.92)}
 #hint{font-size:13px;color:#a9d8b8;font-weight:700}
 .ov{position:fixed;inset:0;display:none;place-items:center;background:#03100ca6;z-index:5;padding:16px}
@@ -101,7 +107,7 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
 <div id="toasts"></div>
 <div id="bottom">
 <div id="padw"><div id="pad">
-  <div class="c"></div>
+  <div class="c" id="wheelBtn" role="button" aria-label="Equipo"><svg viewBox="-20 -20 40 40"><circle r="15" fill="none" stroke="#cfeedd" stroke-width="2.4"/><path d="M0-15V15M-15 0H15" stroke="#cfeedd" stroke-width="1.6" opacity=".6"/><circle r="5" fill="#c6f432"/></svg></div>
   <button class="u" data-d="0,-1" aria-label="Arriba"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg></button>
   <button class="r" data-d="1,0" aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg></button>
   <button class="d" data-d="0,1" aria-label="Abajo"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg></button>
@@ -131,6 +137,7 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
   <p class="small">Récord: <b id="best2">0</b></p>
 </div></div>
 
+<div id="wheel"><svg id="wsvg" viewBox="-180 -180 360 360"></svg><div class="tip">Desliza hacia un equipo y suelta · toca afuera para cerrar</div></div>
 <div class="ov" id="paused"><div class="card">
   <h2>Pausa</h2>
   <button class="btn main" id="resume" type="button">Seguir</button>
@@ -377,7 +384,7 @@ function burst(x,y,cols,n){for(let i=0;i<n;i++){const a=Math.random()*6.283,v=1+
 const btn={};document.querySelectorAll('#pad button').forEach(b=>{btn[b.dataset.d]=b;
   b.addEventListener('pointerdown',e=>{e.preventDefault();const [x,y]=b.dataset.d.split(',').map(Number);steer(x,y)})});
 function press(x,y){const b=btn[x+','+y];if(!b)return;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),170)}
-function steer(x,y){if(!playing()||!alive)return;if(turnQ.length<2)turnQ.push([x,y]);press(x,y);sfx.turn()}
+function steer(x,y){if(!playing()||!alive||wheelOpen)return;if(turnQ.length<2)turnQ.push([x,y]);press(x,y);sfx.turn()}
 // deslizar: se convierte el gesto de pantalla a dirección del tablero isométrico
 let sw=null;
 cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY};if(mode==='hunt'&&alive)tapBoard(e.clientX,e.clientY)});
@@ -391,7 +398,8 @@ cv.addEventListener('pointermove',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e
 const keyDir={arrowup:[0,-1],w:[0,-1],arrowright:[1,0],d:[1,0],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0]};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(keyDir[k]){e.preventDefault();steer(...keyDir[k])}
   else if(mode==='hunt'&&'1234'.includes(k)&&k)selectCard(+k-1)
-  else if(k===' '||k==='p'||k==='escape'){if((mode==='play'||mode==='hunt')&&alive)pause()}else if(k==='m')setMute(!muted)});
+  else if(k==='q'||k==='e'){wheelOpen?closeWheel(null):openWheel()}else if(wheelOpen&&(k==='1'||k==='2')){closeWheel(+k-1)}
+  else if(k===' '||k==='p'||k==='escape'){if(wheelOpen){closeWheel(null);return}if((mode==='play'||mode==='hunt')&&alive)pause()}else if(k==='m')setMute(!muted)});
 function start(){audioOn();reset('play');acc=-5;show(null);toast('¡Prepárate!')}
 function pause(){if((mode!=='play'&&mode!=='hunt')||!alive)return;pausedFrom=mode;mode='pause';show('paused')}
 $('play').addEventListener('click',start);$('again').addEventListener('click',start);
@@ -515,8 +523,40 @@ function mood(now){
   const t=(now-MOOD.wowT)/1000,wow=alive&&t>=0&&t<1.1?(t<.12?t/.12:t<.6?1:1-(t-.6)/.5):0;
   return {wow,sc:MOOD.sc,bomb}}
 const MASK={v:0,t:0,boom:-1e9};let maskOn=store.get('serpiente-juego-mask',false);
-function setMask(v){maskOn=v;store.set('serpiente-juego-mask',v);const b=$('maskB');if(b)b.innerHTML='Máscara de soldar: <b>'+(v?'puesta':'guardada')+'</b>'}
+function setMask(v){maskOn=v;store.set('serpiente-juego-mask',v);const wb=$('wheelBtn');if(wb)wb.classList.toggle('eq',v);const b=$('maskB');if(b)b.innerHTML='Máscara de soldar: <b>'+(v?'puesta':'guardada')+'</b>'}
 $('maskB').addEventListener('click',()=>setMask(!maskOn));setMask(maskOn);
+// ---- rueda de equipo (se abre tocando el centro de la cruceta) ----
+const WSL=[{id:'none',n:'Sin equipo',d:'Cabeza libre'},{id:'mask',n:'Máscara de soldar',d:'Se la baja sola si hay una bomba cerca'},{lock:1},{lock:1},{lock:1},{lock:1}];
+let wheelOpen=false,wHover=-1,wDrag=null;
+const wEq=()=>maskOn?1:0;
+function wIcon(sl,x,y,on){const g=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`;
+  if(sl.lock)return g+`<rect x="-11" y="-3" width="22" height="17" rx="4" fill="#3a5a4c"/><path d="M-7-3v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#3a5a4c" stroke-width="3.5"/><text y="34" text-anchor="middle" font-size="12" fill="#5f8a76" font-weight="700">Pronto</text></g>`;
+  if(sl.id==='none')return g+`<circle r="16" fill="none" stroke="${on?'#13310f':'#cfeedd'}" stroke-width="3.5"/><path d="M-11 11L11-11" stroke="${on?'#13310f':'#cfeedd'}" stroke-width="3.5" stroke-linecap="round"/></g>`;
+  return g+`<rect x="-22" y="-19" width="44" height="38" rx="7" fill="#565e6a" stroke="#7d8794" stroke-width="2.5"/><rect x="-22" y="12" width="44" height="7" rx="3" fill="#3d434c"/><rect x="-15" y="-8" width="30" height="13" rx="2" fill="#0b1912" stroke="#232830" stroke-width="2.5"/><path d="M2-6h10l-2 9H4z" fill="#78ffaa44"/><circle cx="-18" cy="0" r="2.6" fill="#9aa3ad"/><circle cx="18" cy="0" r="2.6" fill="#9aa3ad"/></g>`}
+function drawWheel(){let h='';const R0=66,R1=168,gap=2.2*Math.PI/180;
+  WSL.forEach((sl,i)=>{const a0=(-120+i*60)*Math.PI/180+gap,a1=(-60+i*60)*Math.PI/180-gap,p=(r,a)=>`${(r*Math.cos(a)).toFixed(1)} ${(r*Math.sin(a)).toFixed(1)}`;
+    const eq=i===wEq(),hv=i===wHover&&!sl.lock;
+    h+=`<path d="M${p(R0,a0)}L${p(R1,a0)}A${R1} ${R1} 0 0 1 ${p(R1,a1)}L${p(R0,a1)}A${R0} ${R0} 0 0 0 ${p(R0,a0)}Z" fill="${eq?'#c6f432':hv?'#1f5a42':'#0c2a20'}" fill-opacity="${eq?.95:.92}" stroke="${hv?'#eaff9a':eq?'#eaff9a':'#2d6a4c'}" stroke-width="${hv?4:2}"/>`;
+    const am=(-90+i*60)*Math.PI/180,rr=hv?120:116;h+=wIcon(sl,rr*Math.cos(am),rr*Math.sin(am),eq)});
+  const c=WSL[wHover>=0&&!WSL[wHover].lock?wHover:wEq()];
+  h+=`<circle r="60" fill="#071812" stroke="#2d6a4c" stroke-width="2"/><text y="-6" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">${c.n.replace(' de ','</text><text y="12" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">de ')}</text>`;
+  h+=`<text y="${c.id==='mask'?34:16}" text-anchor="middle" font-size="10.5" fill="#9fd4b8">${c.id===WSL[wEq()].id?'Equipado':'Soltar para equipar'}</text>`;
+  $('wsvg').innerHTML=h}
+function openWheel(){if(mode!=='play'||!alive||wheelOpen)return;wheelOpen=true;wHover=wEq();$('wheel').classList.add('on');drawWheel();sfx.drop()}
+function closeWheel(sel){if(!wheelOpen)return;wheelOpen=false;$('wheel').classList.remove('on');wDrag=null;
+  if(sel!=null&&sel>=0&&!WSL[sel].lock){const on=WSL[sel].id==='mask';if(on!==maskOn){setMask(on);toast(on?'Máscara de soldar equipada':'Sin equipo',on?'sky':undefined)}sfx.eat()}
+  $('wheelBtn').classList.toggle('eq',maskOn);last=performance.now()}
+function wPick(x,y){const r=$('wsvg').getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,k=360/r.width,dx=(x-cx)*k,dy=(y-cy)*k,d=Math.hypot(dx,dy);
+  if(d<62)return{d,i:-1};let a=Math.atan2(dy,dx)*180/Math.PI+90;a=((a%360)+360)%360;return{d,i:Math.round(a/60)%6}}
+function wMove(x,y){const p=wPick(x,y);const i=p.d>=62&&p.d<=200?p.i:-1;if(i!==wHover){wHover=i;drawWheel();if(i>=0&&!WSL[i].lock)sfx.tick()}}
+$('wheelBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(wheelOpen){closeWheel(null);return}openWheel();if(wheelOpen)wDrag={x:e.clientX,y:e.clientY,moved:false}});
+addEventListener('pointermove',e=>{if(!wheelOpen)return;
+  if(wDrag){const dx=e.clientX-wDrag.x,dy=e.clientY-wDrag.y,d=Math.hypot(dx,dy);if(d>18)wDrag.moved=true;if(!wDrag.moved)return;// como una palanca: cuenta la dirección del dedo
+    let a=Math.atan2(dy,dx)*180/Math.PI+90;a=((a%360)+360)%360;const i=d>30?Math.round(a/60)%6:-1;if(i!==wHover){wHover=i;drawWheel();if(i>=0&&!WSL[i].lock)sfx.tick()}return}
+  wMove(e.clientX,e.clientY)});
+addEventListener('pointerup',e=>{if(!wheelOpen||!wDrag)return;const m=wDrag.moved;wDrag=null;if(m)closeWheel(wHover)});
+$('wheel').addEventListener('pointerdown',e=>{if(wDrag)return;const p=wPick(e.clientX,e.clientY);if(p.d<62||p.d>200){closeWheel(null);return}if(!WSL[p.i].lock)closeWheel(p.i)});
+$('wheelBtn').classList.toggle('eq',maskOn);
 function drawHead(p,s,h,dir,now,st){
   cube(p.x,p.y,s,h,...st);
   const M=mood(now),dtm=Math.min(.1,Math.max(0,(now-MASK.t)/1000));MASK.t=now;
@@ -677,7 +717,7 @@ function frame(now){
   if(run&&alive){
     for(const o of bombs){const left=o.until-now,k=Math.floor(left/(left<1200?150:500));if(k!==o.tk){o.tk=k;if(left<2500)sfx.tick()}}
     let sp;if(mode==='hunt'){const h=snake[0],iced=ices.some(o=>Math.abs(h.x-o.x)<=1&&Math.abs(h.y-o.y)<=1);sp=HS.cfg.speed*(iced?0.45:1)}
-    else sp=(5+Math.min(6,score*0.12))*(slow?0.55:1);
+    else sp=(5+Math.min(6,score*0.12))*(slow?0.55:1)*(wheelOpen?0.15:1);
     acc+=dt*sp;while(acc>=1&&alive&&(mode==='play'||mode==='demo'||mode==='hunt')){acc-=1;step(now)}frac=Math.min(acc,1);
     if(mode==='hunt'){if(alive)huntTick(now,dt)}else if(now>nextEvent)event(now);
     apples=apples.filter(a=>!a.until||a.until>now);
@@ -685,6 +725,8 @@ function frame(now){
     clocks=clocks.filter(o=>o.until>now);walls=walls.filter(o=>o.until>now);ices=ices.filter(o=>o.until>now);swirls=swirls.filter(o=>o.until>now);
     if(bombs.length){const due=bombs.filter(o=>o.until<=now);bombs=bombs.filter(o=>o.until>now);for(const o of due)if(alive)explode(o,now)}
   }else if(mode==='demo'&&!alive&&now>deadT)reset('demo');
+  if(wheelOpen&&(mode!=='play'||!alive))closeWheel(null);
+  if(wheelOpen){const lag=dt*1000*0.85;nextEvent+=lag;slowUntil+=lag;for(const o of [...bombs,...clocks,...apples])if(o.until)o.until+=lag}
   if(mode==='pause'){nextEvent+=dt*1000;slowUntil+=dt*1000;for(const o of [...bombs,...clocks,...apples,...walls,...ices,...swirls])if(o.until)o.until+=dt*1000;HS.nextApple+=dt*1000}
   shake=Math.max(0,shake-dt*1.6);
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vz-=TW*22*dt;

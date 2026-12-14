@@ -86,7 +86,12 @@ body.ctrledit #ctrlEd{display:block}#ctrlEd p{margin:0 0 8px;font-size:14px;colo
 .gcard{position:absolute;left:50%;top:86px;transform:translateX(-50%);width:min(90vw,340px);background:#0b231cf2;border:2px solid #c6f432;border-radius:18px;padding:12px 14px;text-align:center}
 .gcard b{display:block;font-size:22px;color:#c6f432}.gcard p{margin:4px 0 10px;font-size:16px;color:#e6fff0;line-height:1.25}
 .gcard button{min-height:44px;padding:0 22px;border-radius:12px;border:0;background:#c6f432;color:#13310f;font-weight:800;font-size:17px}
-body.ctl-arrastrar #pad>button,body.ctl-toques #pad>button{visibility:hidden}
+body.ctl-dibujar #pad>button,body.ctl-joystick #pad>button,body.ctl-toques #pad>button{visibility:hidden}
+#joy{position:fixed;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;background:#0b231c99;border:3px solid #c6f43288;pointer-events:none;z-index:10;display:none}
+#joy.on{display:block}#joyK{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eaff9a,#c6f432 55%,#8fb81e);box-shadow:0 4px 10px #0007;transform:translate(-50%,-50%)}
+#joy i{position:absolute;left:50%;top:50%;width:0;height:0;border:9px solid transparent;border-bottom:13px solid #cfeedd88;margin:-16px 0 0 -9px}
+#joy i.u{transform:rotate(45deg) translateY(-44px)}#joy i.r{transform:rotate(135deg) translateY(-44px)}#joy i.d{transform:rotate(-135deg) translateY(-44px)}#joy i.l{transform:rotate(-45deg) translateY(-44px)}
+#joy i.on{border-bottom-color:#c6f432}
 #tapdot{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #c6f432;pointer-events:none;z-index:4;opacity:0}
 #tapdot.on{animation:tapd .35s ease-out}@keyframes tapd{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(1.3)}}
 body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:none}
@@ -139,6 +144,7 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
 </div>
 </div>
 
+<div id="joy"><i data-d="0,-1" class="u"></i><i data-d="1,0" class="r"></i><i data-d="0,1" class="d"></i><i data-d="-1,0" class="l"></i><b id="joyK"></b></div>
 <div id="guide"><svg id="gtrail"></svg><div class="gcard"><b id="gT"></b><p id="gP"></p><button id="gOk" type="button">¡Entendido!</button></div>
 <div id="ghand"><svg viewBox="0 0 64 80" width="58" height="72"><path d="M26 7c0-3.5 2.2-6 5-6s5 2.5 5 6v25c3-2 8-1 8 3 3-2 8-1 8 3 3-1.5 7 0 7 4v14c0 13-9 22-21 22h-3c-8 0-13-4-17-11L4 47c-2-3.5 0-7 3.5-7 2 0 3.5 1 4.8 2.8L19 51V22c0-3 2-5 4-5 1.5 0 3 1 3 2z" fill="#fff" stroke="#10201a" stroke-width="3" stroke-linejoin="round"/><path d="M36 32v10M44 35v8M52 38v7" stroke="#10201a" stroke-width="2.4" stroke-linecap="round" opacity=".55"/></svg></div></div>
 <div class="ov on" id="menu"><div class="card">
@@ -427,9 +433,9 @@ function press(x,y){const b=btn[x+','+y];if(!b)return;b.classList.add('on');clea
 function steer(x,y){if(!playing()||!alive||wheelOpen)return;if(turnQ.length<2)turnQ.push([x,y]);press(x,y);sfx.turn()}
 // deslizar: se convierte el gesto de pantalla a dirección del tablero isométrico
 let sw=null;
-let ctl=store.get('serpiente-juego-ctl','cruceta');const CTLS={cruceta:'Cruceta',arrastrar:'Arrastrar',toques:'Toques'};if(!CTLS[ctl])ctl='cruceta';
-const CTLHINT={cruceta:'También puedes deslizar el dedo sobre el tablero',arrastrar:'Dibuja con el dedo el camino y la serpiente lo sigue',toques:'Toca en cualquier parte, al lado de la cabeza, hacia donde quieres que gire'};
-function setCtl(v){ctl=v;store.set('serpiente-juego-ctl',v);document.body.classList.remove('ctl-cruceta','ctl-arrastrar','ctl-toques');document.body.classList.add('ctl-'+v);
+let ctl=store.get('serpiente-juego-ctl','cruceta');const CTLS={cruceta:'Cruceta',joystick:'Joystick',toques:'Toques',dibujar:'Dibujar camino'};if(ctl==='arrastrar')ctl='joystick';if(!CTLS[ctl])ctl='cruceta';
+const CTLHINT={cruceta:'También puedes deslizar el dedo sobre el tablero',joystick:'Pon el pulgar en cualquier parte e inclínalo hacia donde quieras ir',dibujar:'Dibuja con el dedo el camino y la serpiente lo sigue',toques:'Toca en cualquier parte, al lado de la cabeza, hacia donde quieres que gire'};
+function setCtl(v){ctl=v;store.set('serpiente-juego-ctl',v);document.body.classList.remove('ctl-cruceta','ctl-joystick','ctl-toques','ctl-dibujar');document.body.classList.add('ctl-'+v);
   for(const id of['ctlB','ctlB2']){const b=$(id);if(b)b.innerHTML='Control: <b>'+CTLS[v]+'</b>'}const h=$('hint');if(h)h.textContent=CTLHINT[v]}
 function toDir(gx,gy){const ax=Math.abs(gx),ay=Math.abs(gy);if(Math.min(ax,ay)/Math.max(ax,ay)>0.8){const last=turnQ[turnQ.length-1]||dirNow;return last[0]!==0?[0,Math.sign(gy)]:[Math.sign(gx),0]}
   return ax>ay?[Math.sign(gx),0]:[0,Math.sign(gy)]}
@@ -439,18 +445,31 @@ function tapTurn(cx,cy){// toques: gira hacia donde tocas, visto desde la cabeza
   const d=last[0]!==0?[0,Math.sign(gy)||1]:[Math.sign(gx)||1,0];steer(d[0],d[1]);
   const t=$('tapdot');t.style.left=cx+'px';t.style.top=cy+'px';t.classList.remove('on');void t.offsetWidth;t.classList.add('on')}
 function scrCell(cx,cy){const u=(cx-ox)/(TW/2),v=(cy-oy)/(TH/2),x=Math.floor((u+v)/2),y=Math.floor((v-u)/2);return(x<0||y<0||x>=N||y>=N)?null:{x,y}}
-function routeAdd(c){const L=route[route.length-1];if(L&&L.x===c.x&&L.y===c.y)return;
+function routeAdd(c){const L=route[route.length-1]||snake[0];if(L&&L.x===c.x&&L.y===c.y)return;
   if(L){let x=L.x,y=L.y;while(x!==c.x||y!==c.y){if(Math.abs(c.x-x)>=Math.abs(c.y-y))x+=Math.sign(c.x-x);else y+=Math.sign(c.y-y);route.push({x,y})}}else route.push(c);
   if(route.length>60)route.splice(0,route.length-60)}
+// joystick flotante: aparece donde pones el pulgar
+const JOY={on:false,x:0,y:0,id:null,d:null};
+function joyShow(x,y){const j=$('joy');j.style.left=x+'px';j.style.top=y+'px';j.classList.add('on');$('joyK').style.transform='translate(-50%,-50%)';document.querySelectorAll('#joy i').forEach(b=>b.classList.remove('on'))}
+function joyKnob(dx,dy,d){const l=Math.hypot(dx,dy),R=48,k=l>R?R/l:1;$('joyK').style.transform=`translate(calc(-50% + ${dx*k}px),calc(-50% + ${dy*k}px))`;
+  if(d)for(const b of document.querySelectorAll('#joy i'))b.classList.toggle('on',b.dataset.d===d.join(','))}
+document.addEventListener('pointerdown',e=>{if(ctl!=='joystick'||mode!=='play'||!alive||guideOn||wheelOpen)return;
+  if(e.target.closest('button,#wheelBtn,#guide,.ov,#wheel,#ctrlEd'))return;Object.assign(JOY,{on:true,x:e.clientX,y:e.clientY,id:e.pointerId,d:null});joyShow(e.clientX,e.clientY)});
+addEventListener('pointermove',e=>{if(!JOY.on||e.pointerId!==JOY.id)return;const dx=e.clientX-JOY.x,dy=e.clientY-JOY.y;joyKnob(dx,dy);
+  if(Math.hypot(dx,dy)<18)return;const gx=dx/TW+dy/TH,gy=dy/TH-dx/TW,ax=Math.abs(gx),ay=Math.abs(gy);
+  if(JOY.d&&Math.min(ax,ay)/Math.max(ax,ay)>0.7)return;// zona dudosa: mantiene la dirección (evita giros sin querer)
+  const d=ax>ay?[Math.sign(gx),0]:[0,Math.sign(gy)];if(JOY.d&&d[0]===JOY.d[0]&&d[1]===JOY.d[1])return;JOY.d=d;joyKnob(dx,dy,d);
+  const last=turnQ[turnQ.length-1]||dirNow;if(d[0]!==last[0]||d[1]!==last[1])steer(d[0],d[1])});
+['pointerup','pointercancel'].forEach(t=>addEventListener(t,e=>{if(!JOY.on||e.pointerId!==JOY.id)return;JOY.on=false;$('joy').classList.remove('on')}));
 // toques: funciona en cualquier parte de la pantalla, no solo sobre el tablero
 document.addEventListener('pointerdown',e=>{if(ctl!=='toques'||mode!=='play'||!alive||guideOn||wheelOpen)return;
   if(e.target.closest('button,#wheelBtn,#guide,.ov,#wheel,#ctrlEd'))return;tapTurn(e.clientX,e.clientY)});
 cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY};if(mode==='hunt'&&alive){tapBoard(e.clientX,e.clientY);return}if(ctl==='toques'){sw=null;return}
-  if(ctl==='arrastrar'&&mode==='play'&&alive){const c=scrCell(e.clientX,e.clientY);if(c){route=[];rDraw=true;routeAdd(c);sw=null;sfx.turn()}}});
+  if(ctl==='dibujar'&&mode==='play'&&alive){const c=scrCell(e.clientX,e.clientY);if(c){route=[];rDraw=true;routeAdd(c);sw=null;sfx.turn()}}});
 cv.addEventListener('pointermove',e=>{if(rDraw){const c=scrCell(e.clientX,e.clientY);if(c)routeAdd(c);return}
-  if(!sw||ctl==='toques')return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)<(ctl==='arrastrar'?16:26))return;
+  if(!sw||ctl==='toques'||ctl==='joystick')return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(Math.hypot(dx,dy)<(ctl==='dibujar'?16:26))return;
   const d=toDir(dx/TW+dy/TH,dy/TH-dx/TW);const last=turnQ[turnQ.length-1]||dirNow;
-  if(ctl!=='arrastrar'||d[0]!==last[0]||d[1]!==last[1])steer(d[0],d[1]);sw={x:e.clientX,y:e.clientY}});
+  if(ctl!=='dibujar'||d[0]!==last[0]||d[1]!==last[1])steer(d[0],d[1]);sw={x:e.clientX,y:e.clientY}});
 ['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,()=>{sw=null;rDraw=false}));
 const keyDir={arrowup:[0,-1],w:[0,-1],arrowright:[1,0],d:[1,0],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0]};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(keyDir[k]){e.preventDefault();steer(...keyDir[k])}
@@ -460,9 +479,10 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(keyDir[k]){e.preve
 function start(){audioOn();reset('play');acc=-5;show(null);toast('¡Prepárate!');
   const seen=store.get('serpiente-juego-guia',{});if((seen[ctl]||0)<2||guideAsk){guideAsk=false;seen[ctl]=(seen[ctl]||0)+1;store.set('serpiente-juego-guia',seen);showGuide()}}
 /* ---------- guía animada con una mano ---------- */
-let guideOn=false,guideAsk=false,gRAF=0;
+let guideOn=false,guideAsk=false,gRAF=0,gJ=null;
 const GTXT={cruceta:['Cruceta','Toca las flechas para girar. Cada flecha apunta hacia donde va la serpiente en el tablero.'],
-  arrastrar:['Arrastrar','Dibuja con el dedo una línea guía sobre el tablero: la serpiente sigue el camino que trazaste.'],
+  joystick:['Joystick','Pon el pulgar en cualquier parte de la pantalla y aparece un joystick. Inclínalo en diagonal hacia donde quieras ir.'],
+  dibujar:['Dibujar camino','Dibuja con el dedo una línea sobre el tablero: sale desde la cabeza y la serpiente la sigue. Mientras dibujas, el juego va en cámara lenta.'],
   toques:['Toques','Toca en cualquier parte de la pantalla, a un lado de la cabeza: la serpiente gira hacia ese lado.']};
 function showGuide(){guideOn=true;const G=$('guide');G.classList.add('on');$('gT').textContent='Cómo se juega: '+GTXT[ctl][0];$('gP').textContent=GTXT[ctl][1];
   const hand=$('ghand'),tr=$('gtrail');tr.innerHTML='';const t0=performance.now();
@@ -472,8 +492,10 @@ function showGuide(){guideOn=true;const G=$('guide');G.classList.add('on');$('gT
   let keys;// [tiempo, punto, apretado, accion]
   if(ctl==='cruceta'){const A=ctr(btn['1,0']),B=ctr(btn['0,1']),O=[A[0]+60,A[1]+140];
     keys=[[0,O,0],[700,A,0],[800,A,1,()=>press(1,0)],[1050,A,0],[1700,B,0],[1800,B,1,()=>press(0,1)],[2050,B,0],[2900,O,0]]}
-  else if(ctl==='arrastrar'){const H0=hd(),c=[H0[0]+TW*0.6,H0[1]+TH*0.6],P1=[c[0]+TW*2,c[1]+TH*2],P2=[P1[0]+TW*2,P1[1]-TH*2],O=[c[0]+40,c[1]+150];
+  else if(ctl==='dibujar'){const H0=hd(),c=[H0[0]+TW*0.6,H0[1]+TH*0.6],P1=[c[0]+TW*2,c[1]+TH*2],P2=[P1[0]+TW*2,P1[1]-TH*2],O=[c[0]+40,c[1]+150];
     keys=[[0,O,0],[600,c,0],[700,c,1,'trail'],[1400,P1,1],[1700,P1,1],[2400,P2,1],[2600,P2,0],[3200,O,0]]}
+  else if(ctl==='joystick'){const J=[innerWidth*0.62,innerHeight*0.72],A=[J[0]+44,J[1]+26],B=[J[0]+44,J[1]-26],O=[J[0]+40,J[1]+140];
+    keys=[[0,O,0],[600,J,0],[700,J,1,'joy'],[1200,A,1],[1900,A,1],[2400,B,1],[3000,B,1],[3300,J,0,'joyoff'],[3800,O,0]]}
   else{const H=hd(),L=[H[0]-80,H[1]+50],R=[H[0]+80,H[1]+50],O=[H[0],H[1]+180];
     keys=[[0,O,0],[700,L,0],[800,L,1,'tapL'],[1050,L,0],[1700,R,0],[1800,R,1,'tapR'],[2050,R,0],[2900,O,0]]}
   const total=keys[keys.length-1][0]+400;let done=new Set(),trail=[];
@@ -483,13 +505,14 @@ function showGuide(){guideOn=true;const G=$('guide');G.classList.add('on');$('gT
   const tick=now=>{if(!guideOn)return;const el=(now-t0)%total,loop=Math.floor((now-t0)/total);if(loop>=2){hideGuide();return}
     let i=0;while(i<keys.length-1&&keys[i+1][0]<=el)i++;const a=keys[i],b=keys[Math.min(i+1,keys.length-1)],u=b[0]>a[0]?ease(Math.min(1,(el-a[0])/(b[0]-a[0]))):1;
     const p=lerp(a[1],b[1],u),down=a[2]&&b[2]?1:a[2]&&!b[2]?1-u:0;
-    const id=loop+':'+i;if(!done.has(id)&&a[3]){done.add(id);{if(typeof a[3]==='function')a[3]();else if(a[3]==='trail'){trail=[];tr.innerHTML=''}
+    const id=loop+':'+i;if(!done.has(id)&&a[3]){done.add(id);{if(typeof a[3]==='function')a[3]();else if(a[3]==='trail'){trail=[];tr.innerHTML=''}else if(a[3]==='joy'){gJ=a[1];joyShow(...a[1])}else if(a[3]==='joyoff'){gJ=null;$('joy').classList.remove('on')}
       else{const H=hd();tr.innerHTML='';arrowTo(H,a[1],'#c6f432')}}ripple(a[1])}
     if(el<50){tr.innerHTML='';trail=[]}
-    if(ctl==='arrastrar'&&a[2]&&b[2]){trail.push(p);tr.innerHTML=`<polyline points="${trail.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#c6f432" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`}
+    if(ctl==='joystick'&&gJ){const dx=p[0]-gJ[0],dy=p[1]-gJ[1];joyKnob(dx,dy,Math.hypot(dx,dy)>18?(Math.abs(dx/TW+dy/TH)>Math.abs(dy/TH-dx/TW)?[Math.sign(dx/TW+dy/TH),0]:[0,Math.sign(dy/TH-dx/TW)]):null)}
+    if(ctl==='dibujar'&&a[2]&&b[2]){trail.push(p);tr.innerHTML=`<polyline points="${trail.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#c6f432" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`}
     $('ghand').style.transform=`translate(${p[0]-30}px,${p[1]-3}px) scale(${1-0.12*down})`;gRAF=requestAnimationFrame(tick)};
   gRAF=requestAnimationFrame(tick)}
-function hideGuide(){guideOn=false;cancelAnimationFrame(gRAF);$('guide').classList.remove('on');last=performance.now()}
+function hideGuide(){guideOn=false;gJ=null;$('joy').classList.remove('on');cancelAnimationFrame(gRAF);$('guide').classList.remove('on');last=performance.now()}
 function pause(){if((mode!=='play'&&mode!=='hunt')||!alive)return;pausedFrom=mode;mode='pause';show('paused')}
 $('play').addEventListener('click',start);$('again').addEventListener('click',start);
 $('watch').addEventListener('click',()=>{audioOn();reset('demo');show(null);toast('Mirando a la IA · toca II para volver')});
@@ -641,7 +664,7 @@ addEventListener('pointermove',e=>{if(!ctrlDrag)return;CTRL.x=(e.clientX-ctrlDra
 addEventListener('pointerup',()=>{ctrlDrag=null});addEventListener('resize',applyCtrl);applyCtrl();
 $('maskB').addEventListener('click',()=>setGear(GORDER[(GORDER.indexOf(gear)+1)%GORDER.length]));setGear(gear);
 $('skinB').addEventListener('click',()=>setSkin(skin==='bloques'?'clasica':'bloques'));setSkin(skin);
-setCtl(ctl);const nextCtl=()=>{guideAsk=true;setCtl0()};const setCtl0=()=>setCtl(ctl==='cruceta'?'arrastrar':ctl==='arrastrar'?'toques':'cruceta');$('ctlB').addEventListener('click',nextCtl);$('ctlB2').addEventListener('click',nextCtl);
+setCtl(ctl);const nextCtl=()=>{guideAsk=true;setCtl0()};const CORD=['cruceta','joystick','toques','dibujar'];const setCtl0=()=>setCtl(CORD[(CORD.indexOf(ctl)+1)%CORD.length]);$('ctlB').addEventListener('click',nextCtl);$('ctlB2').addEventListener('click',nextCtl);
 // ---- rueda de equipo (se abre tocando el centro de la cruceta) ----
 const WSL=[{id:'none',n:'Sin equipo'},{id:'mask',n:'Máscara de soldar'},{id:'glasses',n:'Lentes pixel'},{id:'hardhat',n:'Casco de obra'},{id:'party',n:'Gorro de fiesta'},{lock:1}];
 let wheelOpen=false,wHover=-1,wDrag=null;
@@ -882,7 +905,7 @@ function frame(now){
   if(run&&alive){
     for(const o of bombs){const left=o.until-now,k=Math.floor(left/(left<1200?150:500));if(k!==o.tk){o.tk=k;if(left<2500)sfx.tick()}}
     let sp;if(mode==='hunt'){const h=snake[0],iced=ices.some(o=>Math.abs(h.x-o.x)<=1&&Math.abs(h.y-o.y)<=1);sp=HS.cfg.speed*(iced?0.45:1)}
-    else sp=(5+Math.min(6,score*0.12))*(slow?0.55:1)*(wheelOpen?0.15:1)*(guideOn?0:1);if(guideOn&&mode==='play')nextEvent+=dt*1000;
+    else sp=(5+Math.min(6,score*0.12))*(slow?0.55:1)*(wheelOpen?0.15:1)*(guideOn?0:1)*(rDraw?0.3:1);if(guideOn&&mode==='play')nextEvent+=dt*1000;
     acc+=dt*sp;while(acc>=1&&alive&&(mode==='play'||mode==='demo'||mode==='hunt')){acc-=1;step(now)}frac=Math.min(acc,1);
     if(mode==='hunt'){if(alive)huntTick(now,dt)}else if(now>nextEvent)event(now);
     apples=apples.filter(a=>!a.until||a.until>now);

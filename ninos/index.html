@@ -326,23 +326,33 @@ const playing=()=>mode==='play';
 function free(minHead=0){const used=new Uint8Array(N*N);for(const p of snake)used[p.y*N+p.x]=1;for(const a of apples)used[a.y*N+a.x]=1;for(const o of [...bombs,...clocks,...walls,...swirls])used[o.y*N+o.x]=1;
   const h=snake[0],out=[];for(let i=0;i<N*N;i++){const x=i%N,y=(i/N)|0;if(!used[i]&&Math.abs(x-h.x)+Math.abs(y-h.y)>=minHead)out.push({x,y})}return out}
 const pick=a=>a[(Math.random()*a.length)|0];
-const FR={manzana:{c:'ROJO',col:'#ec2532',n:'Manzana'},banana:{c:'AMARILLO',col:'#ffc800',n:'Banana'},arandano:{c:'AZUL',col:'#2f6bff',n:'Arándanos'},pera:{c:'VERDE',col:'#35b331',n:'Pera'}};
+const FR={manzana:{c:'ROJO',col:'#ec2532',n:'Manzana',f:'La manzana es de color rojo'},banana:{c:'AMARILLO',col:'#ffc800',n:'Banana',f:'La banana es de color amarillo'},arandano:{c:'AZUL',col:'#2f6bff',n:'Arándanos',f:'Los arándanos son de color azul'},pera:{c:'VERDE',col:'#35b331',n:'Pera',f:'La pera es de color verde'}};
 const NUMS=['','UNO','DOS','TRES','CUATRO','CINCO','SEIS','SIETE','OCHO','NUEVE','DIEZ'];
 let kmode='colores',lastF=null,count=0;
 function spawnApple(gold=false,life=0){const f=free(2);if(!f.length)return false;const c=pick(f),now=performance.now();
   const ks=Object.keys(FR).filter(k=>k!==lastF);const fk=pick(ks);lastF=fk;
   apples.push({...c,gold:false,f:fk,num:kmode==='numeros'?count+1:0,t0:now,until:0});return true}
 let voiceOn=store.get('serpiente-ninos-voz',true);
-function setVoice(v){voiceOn=v;store.set('serpiente-ninos-voz',v);const b=$('voiceB');if(b)b.textContent=v?'Voz: sí':'Voz: no'}
-function say(t){if(!voiceOn||muted||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-MX';u.rate=0.9;u.pitch=1.15;
-  const v=speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+let VOPTS=[],vIdx=+(store.get('serpiente-ninos-vidx')||0);
+function loadVoices(){if(!('speechSynthesis' in window))return;const es=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));
+  es.sort((a,b)=>(/MX|US|419/i.test(b.lang)-/MX|US|419/i.test(a.lang)));VOPTS=[];let k=1;
+  for(const v of es.slice(0,6)){VOPTS.push({v,p:1.0,r:0.9,l:'Voz '+k++});VOPTS.push({v,p:1.5,r:0.95,l:'Voz '+k++})}
+  if(!VOPTS.length)VOPTS=[{v:null,p:1.0,r:0.9,l:'Voz 1'},{v:null,p:1.5,r:0.95,l:'Voz 2'},{v:null,p:0.7,r:0.85,l:'Voz 3'}];
+  if(vIdx>=VOPTS.length)vIdx=0;setVoice(voiceOn)}
+function setVoice(v){voiceOn=v;store.set('serpiente-ninos-voz',v);const b=$('voiceB');if(b)b.textContent=v?((VOPTS[vIdx]||{l:'Voz'}).l+' ▸'):'Voz: no'}
+function nextVoice(){if(!voiceOn){setVoice(true);vIdx=0}else if(vIdx+1>=VOPTS.length){setVoice(false);return}else vIdx++;
+  store.set('serpiente-ninos-vidx',vIdx);setVoice(true);say('¡Hola! Así sueno yo')}
+if('speechSynthesis' in window){loadVoices();speechSynthesis.addEventListener('voiceschanged',loadVoices)}
+function say(t){if(!voiceOn||muted||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const o=VOPTS[vIdx]||{p:1.1,r:0.9};u.lang=o.v?o.v.lang:'es-MX';u.rate=o.r;u.pitch=o.p;
+  if(o.v)u.voice=o.v;speechSynthesis.speak(u)}catch(e){}}
 function bigWord(txt,col,sub){const w=$('word');w.querySelector('b').textContent=txt;w.querySelector('b').style.color=col;w.querySelector('small').textContent=sub||'';
   w.querySelector('small').style.display=sub?'inline-block':'none';w.classList.remove('pop');void w.offsetWidth;w.classList.add('pop')}
 function ateFruit(a){if(mode!=='play')return;const F=FR[a.f]||FR.manzana;
   if(kmode==='numeros'){count++;bigWord(String(count),F.col,NUMS[count]);say(NUMS[count].toLowerCase());
     if(count>=10){setTimeout(()=>{bigWord('¡MUY BIEN!','#ff4f7b','Contaste hasta 10');say('¡Muy bien! Contaste hasta diez');sfx.win();
       for(let i=0;i<6;i++)setTimeout(()=>burst(2+Math.random()*10,2+Math.random()*10,['#ec2532','#ffc800','#2f6bff','#35b331','#fff'],30),i*180)},900);count=0}}
-  else{bigWord('¡'+F.c+'!',F.col,F.n);say(F.c.toLowerCase())}}
+  else{bigWord('¡'+F.n.toUpperCase()+'!',F.col,'');say('¡'+F.n+'! '+F.f);clearTimeout(ateFruit.t);
+    ateFruit.t=setTimeout(()=>{if(mode==='play')bigWord('¡'+F.c+'!',F.col,'Es de color '+F.c.toLowerCase())},1100)}}
 function toast(text,kind=''){const d=document.createElement('div');d.className='toast '+kind;d.textContent=text;
   const box=$('toasts');box.prepend(d);while(box.children.length>2)box.lastChild.remove();
   setTimeout(()=>d.classList.add('out'),2200);setTimeout(()=>d.remove(),2700)}
@@ -444,7 +454,7 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(keyDir[k]){e.preve
 function start(){audioOn();count=0;reset('play');acc=-5;show(null);say(kmode==='numeros'?'¡Vamos a contar!':'¡Vamos a comer frutas!');bigWord(kmode==='numeros'?'1, 2, 3…':'¡A comer!', '#ffc800',kmode==='numeros'?'Cuenta las frutas':'Mira los colores')}
 function pause(){if((mode!=='play'&&mode!=='hunt')||!alive)return;pausedFrom=mode;mode='pause';show('paused')}
 $('play').addEventListener('click',()=>{kmode='colores';start()});$('numB').addEventListener('click',()=>{kmode='numeros';start()});
-$('voiceB').addEventListener('click',()=>{setVoice(!voiceOn);if(voiceOn)say('¡Hola!')});setVoice(voiceOn);$('again').addEventListener('click',start);
+$('voiceB').addEventListener('click',nextVoice);setVoice(voiceOn);$('again').addEventListener('click',start);
 $('watch').addEventListener('click',()=>{audioOn();reset('demo');show(null);toast('Mirando a la IA · toca II para volver')});
 $('resume').addEventListener('click',()=>{mode=pausedFrom;show(null);last=performance.now()});
 for(const id of ['toMenu1','toMenu2'])$(id).addEventListener('click',()=>{reset('demo');show('menu')});

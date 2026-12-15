@@ -72,6 +72,8 @@ body.ctrledit #ctrlEd{display:block}#ctrlEd p{margin:0 0 8px;font-size:14px;colo
 .legend{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;text-align:left;font-size:14px;align-items:center;background:#06150fcc;border-radius:14px;padding:8px 12px}
 .legend i{width:14px;height:14px;border-radius:50%;display:block}
 .small{font-size:13px;color:#a9d8b8}
+.slbl{margin:4px 0 -4px!important;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8fc7a8!important;text-align:left}
+#settings .card{max-height:94vh;overflow:auto}
 .new{color:var(--gold);font-weight:800;display:none}
 #lenP{background:var(--lime);color:#13310f}
 .btn.huntb{background:#8a4dff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:6px}
@@ -160,21 +162,29 @@ body.hunting #hand{display:flex}body.hunting #padw,body.hunting #hint{display:no
   </div>
   <button class="btn main" id="play" type="button">Jugar</button>
   <button class="btn huntb" id="huntB" type="button"><span>Atrápame si puedes</span><small id="huntLv">Nivel 1 · tú pones las trampas</small></button>
-  <div class="row"><button class="btn" id="watch" type="button">Ver a la IA</button><button class="btn" id="snd" type="button">Sonido</button></div>
   <button class="btn" id="maskB" type="button">Máscara de soldar</button>
-  <div class="row"><button class="btn" id="viewB" type="button">Vista</button><button class="btn" id="skinB" type="button">Apariencia</button></div>
-  <button class="btn" id="ctlB" type="button">Control</button>
-  <button class="btn" id="ctrlB" type="button">Ajustar controles</button>
+  <div class="row"><button class="btn" id="watch" type="button">Ver a la IA</button><button class="btn" id="setB" type="button">⚙️ Ajustes</button></div>
   <p class="small">Récord: <b id="best2">0</b></p>
 </div></div>
 
 <div id="wheel"><svg id="wsvg" viewBox="-180 -180 360 360"></svg><div class="tip">Desliza hacia un equipo y suelta · toca afuera para cerrar</div></div>
+<div class="ov" id="settings"><div class="card">
+  <h2>Ajustes</h2>
+  <p class="slbl">Cómo se ve</p>
+  <button class="btn" id="viewB" type="button">Vista</button>
+  <button class="btn" id="skinB" type="button">Apariencia</button>
+  <p class="slbl">Cómo se juega</p>
+  <button class="btn" id="ctlB" type="button">Control</button>
+  <div class="row"><button class="btn" id="ctrlB" type="button">Ajustar cruceta</button><button class="btn" id="guideB0" type="button">Ver guía</button></div>
+  <p class="slbl">Sonido</p>
+  <button class="btn" id="snd" type="button">Sonido</button>
+  <button class="btn main" id="setOk" type="button">Listo</button>
+</div></div>
 <div class="ov" id="paused"><div class="card">
   <h2>Pausa</h2>
   <button class="btn main" id="resume" type="button">Seguir</button>
-  <button class="btn" id="ctlB2" type="button">Control</button>
-  <button class="btn" id="guideB" type="button">Ver guía del control</button>
-  <button class="btn" id="ctrlB2" type="button">Ajustar controles</button>
+  <button class="btn" id="setB2" type="button">⚙️ Ajustes</button>
+  <button class="btn" id="ctlB2" type="button" hidden>Control</button><button class="btn" id="guideB" type="button" hidden>Ver guía</button><button class="btn" id="ctrlB2" type="button" hidden>Ajustar controles</button>
   <button class="btn" id="toMenu1" type="button">Menú</button>
 </div></div>
 <div id="ctrlEd"><p>Arrastra la cruceta a donde quieras</p><label>Tamaño <input id="ctrlS" type="range" min="60" max="180" step="5"><b id="ctrlV">115%</b></label><div class="row"><button class="btn" id="ctrlReset" type="button">Restablecer</button><button class="btn main" id="ctrlOk" type="button">Listo</button></div></div>
@@ -340,7 +350,7 @@ const sfx={
   turbo(){noise(0.5,0.25,300,3000,'bandpass')},
   pop(){const n=performance.now();if(n-lastPop<70)return;lastPop=n;tone(900+Math.random()*500,0.04,'sine',0.05)},
   turn(){tone(300,0.04,'square',0.06)}};
-function setMute(m){muted=m;store.set('serpiente-juego-mute',m);if(master)master.gain.value=m?0:0.55;const b=$('snd');if(b)b.textContent=m?'Mudo':'Sonido'}
+function setMute(m){muted=m;store.set('serpiente-juego-mute',m);if(master)master.gain.value=m?0:0.55;const b=$('snd');if(b)b.innerHTML='Sonido: <b>'+(m?'apagado':'encendido')+'</b>'}
 addEventListener('pointerdown',audioOn,true);
 addEventListener('keydown',audioOn,true);
 
@@ -375,7 +385,7 @@ function applyCtrl(){const b=document.body,s=CTRL.s;b.style.setProperty('--ps',s
   $('ctrlS').value=Math.round(s*100);$('ctrlV').textContent=Math.round(s*100)+'%';if(typeof resize==='function'&&cv)resize()}
 function ctrlEdit(from){ctrlFrom=from;show(null);document.body.classList.add('ctrledit')}
 function ctrlDone(){document.body.classList.remove('ctrledit');store.set('serpiente-juego-ctrl',CTRL);show(ctrlFrom);if(ctrlFrom==='paused')last=performance.now()}
-function show(id){for(const o of ['menu','paused','over','huntIntro','huntOver'])$(o).classList.toggle('on',o===id)}
+function show(id){for(const o of ['menu','paused','over','huntIntro','huntOver','settings'])$(o).classList.toggle('on',o===id)}
 function gameOver(now,why){
   alive=false;shake=why==='bomb'?1.5:1;why==='bomb'?sfx.boom():sfx.crash();const h=snake[0];
   burst(h.x+.5,h.y+.5,why==='bomb'?['#ff8a1a','#ffd23f','#333','#fff']:['#ff4f7b','#ffffff','#c6f432'],30);
@@ -667,7 +677,11 @@ function setGear(g){gear=g;maskOn=g==='mask';gearT=performance.now();store.set('
   const wb=$('wheelBtn');if(wb)wb.classList.toggle('eq',g!=='none');const b=$('maskB');if(b)b.innerHTML='Equipo: <b>'+GEAR[g]+'</b>'}
 function setMask(v){setGear(v?'mask':'none')}
 const GORDER=['none','mask','glasses','hardhat','party'];
-$('ctrlB').addEventListener('click',()=>ctrlEdit('menu'));$('ctrlB2').addEventListener('click',()=>ctrlEdit('paused'));
+let setFrom='menu';
+$('setB').addEventListener('click',()=>{setFrom='menu';show('settings')});$('setB2').addEventListener('click',()=>{setFrom='paused';show('settings')});
+$('setOk').addEventListener('click',()=>{show(setFrom);if(setFrom==='paused')last=performance.now()});
+$('guideB0').addEventListener('click',()=>{if(setFrom==='paused'){$('guideB').click()}else{guideAsk=true;$('guideB0').textContent='Sale al jugar ✓'}});
+$('ctrlB').addEventListener('click',()=>ctrlEdit('settings'));$('ctrlB2').addEventListener('click',()=>ctrlEdit('paused'));
 $('ctrlOk').addEventListener('click',ctrlDone);$('ctrlReset').addEventListener('click',()=>{CTRL={s:1.15,x:null,y:null};applyCtrl()});
 $('ctrlS').addEventListener('input',e=>{CTRL.s=e.target.value/100;applyCtrl()});
 $('padw').addEventListener('pointerdown',e=>{if(!document.body.classList.contains('ctrledit'))return;e.preventDefault();e.stopPropagation();
